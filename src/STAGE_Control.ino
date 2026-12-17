@@ -61,13 +61,17 @@ const uint16_t disp_timer1_DC    = 2000;   // maintien de l'affichage "DC Fail"
  *******************************************************************/
 const uint16_t SUPPLY_ON_THRESHOLD = 800;  // > : alimentation présente
 const uint16_t SUPPLY_DISCHARGED   = 35;   // <= : condensateurs déchargés
-const uint16_t CLIP_THRESHOLD      = 300;
+// Seuil d'écrêtage par canal (0..1023). Repos mesuré ampli hors tension
+// (build CLIP_DEBUG, 17/12/2026) : Ch.1 = 197, Ch.2 = 512 (= 2,5 V, pas
+// d'erreur de lecture ADC). Seuil Ch.2 = repos + ~140 de marge.
+const uint16_t CLIP_THRESHOLD[2]   = {300, 650};
 const uint16_t CLIP_BR_THRESHOLD   = 600;
 const uint8_t  VOL_MAX_INDEX       = 80;   // dernière entrée de ADVol
 const uint8_t  VOL_STEP_MAX        = 5;
 const uint8_t  FAN_TEMP_MIN        = 20;
 const uint8_t  FAN_TEMP_MAX        = 65;
-const uint16_t PWR_LIMIT_MAX       = 1200; // W, limite réglable max
+const uint16_t PWR_LIMIT_MAX       = 1200; // W, limite réglable max (en pont : puissance totale)
+const uint8_t  PWR_HYST_PCT        = 80;   // limiteur : remontée si la puissance prévue reste sous 80 % de la limite
 
 // Séquence d'allumage (manuel SA PPA1200 §4.5)
 const uint16_t PWR_STAGGER_MS       = 400;  // écart mini entre deux relais d'alim (appel de courant)
@@ -190,6 +194,10 @@ void setup()
   pinMode(ibuspins[1][IN_DC], INPUT);
 
   initSerialLink();   // liaison ESP32 (Serial3), facultative
+#ifdef CLIP_DEBUG
+  Serial.begin(115200);   // mesure des entrées clip sur l'USB (build CLIP_DEBUG)
+  Serial.println(F("CLIP_DEBUG start"));
+#endif
 
   // TODO "fast ADC" : horloge ADC 16 MHz / 32 = 500 kHz au lieu de
   // 125 kHz (prescaler 128 d'Arduino) -> conversion ~30 µs au lieu de

@@ -181,7 +181,7 @@ bool sendStatus()
   txKV2(PSTR("t"), Temp[0], Temp[1]);
   txKV2(PSTR("dc"), dc[0], dc[1]);
   txKV2(PSTR("sg"), signl[0] > 0, signl[1] > 0);
-  txKV2(PSTR("cl"), clipLatch[0] || clip[0] >= CLIP_THRESHOLD, clipLatch[1] || clip[1] >= CLIP_THRESHOLD);
+  txKV2(PSTR("cl"), clipLatch[0] || clip[0] >= CLIP_THRESHOLD[0], clipLatch[1] || clip[1] >= CLIP_THRESHOLD[1]);
   txKV2(PSTR("flt"), faultLatch[0], faultLatch[1]);
   txKV2(PSTR("lk"), (dcLock & 1) != 0, (dcLock & 2) != 0);
   txKV2(PSTR("oh"), ((heatMute | heatCut) & 1) != 0, ((heatMute | heatCut) & 2) != 0);
