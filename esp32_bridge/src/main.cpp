@@ -33,7 +33,7 @@
 #include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.1.0"
+#define BRIDGE_VERSION "2.2.1"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
@@ -711,6 +711,11 @@ void updateLed()
 void setup()
 {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  // Messages sur l'USB natif : PC branché mais moniteur fermé, ne pas
+  // attendre (100 ms par message sinon), les messages sont perdus.
+  Serial.setTxTimeoutMs(0);
+#endif
   Serial.printf("\nPPA1200 bridge %s\n", BRIDGE_VERSION);
   mega.setRxBufferSize(1024);
   mega.begin(MEGA_BAUD, SERIAL_8N1, MEGA_RX_PIN, MEGA_TX_PIN);

@@ -11,7 +11,8 @@
  *     . aucun réseau enregistré
  *     . connexion impossible pendant WIFI_CONNECT_TIMEOUT_MS
  *     . réseau perdu depuis plus de WIFI_LOST_TIMEOUT_MS
- *     . appui long (3 s) sur le bouton BOOT
+ *     . appui long (3 s) sur le bouton BOOT, relâché au préalable
+ *       (reste ouvert au moins AP_MANUAL_HOLD_MS)
  *   Pendant ce temps, le réseau enregistré est retenté toutes les
  *   WIFI_RETRY_MS quand aucun appareil n'est connecté au point
  *   d'accès (une tentative fait changer le canal radio et
@@ -34,6 +35,7 @@ const unsigned long WIFI_LOST_TIMEOUT_MS    = 60000;
 const unsigned long WIFI_RETRY_MS           = 60000;
 const unsigned long AP_STOP_DELAY_MS        = 15000;   // laisse la page afficher la nouvelle adresse
 const unsigned long SETUP_BUTTON_MS         = 3000;
+const unsigned long SETUP_BUTTON_ARM_MS     = 200;     // relâché au moins 200 ms avant un appui
 const unsigned long AP_MANUAL_HOLD_MS       = 300000;  // AP forcé par le bouton : 5 min mini
 
 class WifiManager {
@@ -46,6 +48,10 @@ public:
     pass = prefs.getString("pass", WIFI_PASSWORD);
 #if SETUP_BUTTON_PIN >= 0
     pinMode(SETUP_BUTTON_PIN, INPUT_PULLUP);
+    delayMicroseconds(50);
+    if (digitalRead(SETUP_BUTTON_PIN) == LOW) {
+      Serial.println("WiFi : bouton BOOT à l'état bas au démarrage, ignoré jusqu'à son relâchement");
+    }
 #endif
 
     WiFi.persistent(false);       // les identifiants sont gérés ici (NVS "wifi")
@@ -152,7 +158,8 @@ private:
   String host, ssid, pass, apName;
   bool ap = false, wasUp = false, everUp = false;
   unsigned long bootMillis = 0, lastUp = 0, lastTry = 0, upSince = 0, reconnectAt = 0;
-  unsigned long buttonSince = 0, apHoldUntil = 0;
+  unsigned long buttonSince = 0, releasedSince = 0, apHoldUntil = 0;
+  bool buttonArmed = false;
 
   void connect()
   {
@@ -188,18 +195,30 @@ private:
     ap = false;
   }
 
+  // Bouton BOOT : un appui ne compte que si le bouton a d'abord été vu
+  // relâché (SETUP_BUTTON_ARM_MS) depuis le démarrage, puis depuis le
+  // dernier appui long. Une broche GPIO0 tenue à l'état bas (carte,
+  // câblage, liaison USB) n'ouvre donc plus le point d'accès tout seul,
+  // ni en boucle.
   void checkButton(unsigned long now)
   {
 #if SETUP_BUTTON_PIN >= 0
-    if (digitalRead(SETUP_BUTTON_PIN) == LOW) {
-      if (!buttonSince) buttonSince = now;
-      else if (now - buttonSince > SETUP_BUTTON_MS && !ap) {
-        startAp("bouton BOOT");
-        apHoldUntil = now + AP_MANUAL_HOLD_MS;
-      }
-    }
-    else {
+    if (digitalRead(SETUP_BUTTON_PIN) == HIGH) {
       buttonSince = 0;
+      if (!buttonArmed) {
+        if (!releasedSince) releasedSince = now;
+        else if (now - releasedSince >= SETUP_BUTTON_ARM_MS) buttonArmed = true;
+      }
+      return;
+    }
+    releasedSince = 0;
+    if (!buttonArmed) return;
+    if (!buttonSince) buttonSince = now;
+    else if (now - buttonSince > SETUP_BUTTON_MS) {
+      buttonArmed = false;   // nouveau relâchement exigé
+      buttonSince = 0;
+      if (!ap) startAp("bouton BOOT");
+      apHoldUntil = now + AP_MANUAL_HOLD_MS;
     }
 #else
     (void)now;

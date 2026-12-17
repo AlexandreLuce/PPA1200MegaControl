@@ -92,7 +92,7 @@ with the amp off.
 |------|---------|
 | `platformio.ini`, `src/` | Arduino Mega 2560 firmware (PlatformIO, `STAGE_Control.ino` + modules) |
 | `lib/Nextion/` | ITEAD Nextion library (Serial2, faster touch-event loop, small accessors) |
-| `esp32_bridge/` | ESP32 / ESP32-S3 WiFi bridge (PlatformIO project, see its README) |
+| `esp32_bridge/` | ESP32 / ESP32-S3 (including N16R8) WiFi bridge (PlatformIO project, see its README) |
 | `Nextion/` | Nextion HMI project and compiled `.tft` |
 | `Docs/` | Datasheets (AD7545...), shield schematics, PPA 1200 manuals, pictures |
 | `3D Parts/` | Printable front panel parts |
@@ -145,6 +145,18 @@ Wiring (Mega side):
   - [X] Web interface and Home Assistant integration (ESP32 WiFi bridge)
 
 ## Changelog
+
+### v2.2.1
+
+ESP32 bridge 2.2.1 only; the Mega firmware is unchanged (2.2.0).
+
+- New PlatformIO environment `esp32-s3-n16r8` for ESP32-S3 N16R8 boards
+  (16 MB flash, 8 MB octal PSRAM): 16 MB partition table with two 6.25 MB
+  app slots for OTA, serial messages on the native USB connector.
+- BOOT button: a press counts only once the button has been seen released
+  after start-up. GPIO0 read low at start-up (seen when a PC resets the
+  board through the native USB port) no longer opens the fallback access
+  point by itself.
 
 ### v2.2.0
 
