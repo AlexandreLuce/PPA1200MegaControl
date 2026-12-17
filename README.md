@@ -146,6 +146,25 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.2.0
+
+Mega firmware only; the ESP32 bridge is unchanged (2.1.0).
+
+**Power limiter**
+- Hysteresis: the volume goes back up only while the power expected after
+  the step stays under 80 % of the limit, so it no longer pumps around the
+  limit.
+- Bridge mode: the limit applies to the total power of both halves (the
+  value shown on the Home bridge page). With the same setting, the bridge
+  now delivers about half the power it did in v2.1.0: raise the limit if
+  needed.
+- No action during thermal mute, no "Vol Dw" at volume 0, rise capped at
+  the max volume; lowering the max volume also lowers the wanted volume.
+
+**Clip**
+- Per-channel clip threshold (Ch.2 rests at 2.5 V).
+- Extra dummy ADC conversion before each clip reading.
+
 ### v2.1.0
 
 **Safety (Mega firmware)**
