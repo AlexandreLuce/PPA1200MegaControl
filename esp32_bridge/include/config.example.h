@@ -19,11 +19,12 @@
 
 // MQTT (broker de Home Assistant, ex. add-on Mosquitto)
 // Valeurs par défaut : le broker se règle aussi depuis la page /wifi
-// (enregistré dans l'ESP32). MQTT_HOST vide ("") : MQTT désactivé.
-#define MQTT_HOST       "192.168.1.10"
+// (enregistré dans l'ESP32). MQTT_HOST vide ("") : MQTT désactivé
+// tant qu'aucun broker n'est saisi dans /wifi. Exemple : "192.168.1.10"
+#define MQTT_HOST       ""
 #define MQTT_PORT       1883
-#define MQTT_USER       "mqtt_user"
-#define MQTT_PASSWORD   "mqtt_password"
+#define MQTT_USER       ""
+#define MQTT_PASSWORD   ""
 #define MQTT_BASE_TOPIC "ppa1200"           // ppa1200/state, ppa1200/cmd/...
 #define HA_DISCOVERY_PREFIX "homeassistant"
 #define DEVICE_ID       "ppa1200"           // identifiant unique dans Home Assistant
