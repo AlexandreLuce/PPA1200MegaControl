@@ -21,7 +21,11 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   are loaded **at the same instant**.
 - Protections handled by the Mega alone (see [Safety](#safety)): DC fault
   trip with lockout, supply failure, thermal protection, watchdog, clip
-  limiter and power limiter (RMS and 1.5 × peak, up to 1200 W).
+  limiter and power limiter (RMS and 1.5 × peak, up to 1200 W). The power
+  limiter lowers the volume of the channel over the limit, then brings it
+  back to the volume you set, a step at a time, only while the power
+  expected after the step stays under 80 % of the limit (no pumping). In
+  bridge mode the limit applies to the total power of both halves.
 - Input/chassis ground lift, filter, bridge mode and volume sync, all stored
   in EEPROM. The filter is forced off in bridge mode, so both halves of the
   bridge stay identical, and comes back when you return to stereo.

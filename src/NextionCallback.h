@@ -195,7 +195,11 @@ void setMaxVol(uint8_t ch, int16_t v)
   updateNumber(ch ? mVol2 : mVol1, MaxVol[ch]);
   // le volume de démarrage ne peut pas dépasser le volume max
   if (StartVol[ch] > MaxVol[ch]) setStartVol(ch, MaxVol[ch]);
-  // ni le volume en cours
+  // ni le volume demandé (sinon le limiteur de puissance le remonterait
+  // au-delà si le max est relevé plus tard), ni le volume en cours
+  for (uint8_t c = 0; c < 2; c++) {
+    if (VolWanted[c] > maxVolume(c)) VolWanted[c] = maxVolume(c);
+  }
   if (Volval[ch] > maxVolume(ch)) {
     setVolumeLevel(ch, maxVolume(ch));
     displayVolume();
