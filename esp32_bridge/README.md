@@ -27,7 +27,12 @@ LED blinks orange, but the amp keeps running from its touchscreen.
 | Board (PlatformIO env)            | Mega RX (← TX3) | Mega TX (→ RX3) | RGB LED |
 |-----------------------------------|-----------------|-----------------|---------|
 | ESP32-S3-DevKitC-1 (`esp32-s3`, default) | GPIO18   | GPIO17          | GPIO48  |
+| ESP32-S3 N16R8, 16 MB flash + 8 MB PSRAM (`esp32-s3-n16r8`) | GPIO18 | GPIO17 | GPIO48 |
 | Classic ESP32 DevKit (`esp32dev`) | GPIO16          | GPIO17          | none    |
+
+With `esp32-s3-n16r8`, the serial messages come out on the board's native
+**USB** connector (not the **COM/UART** one), and the 16 MB partition table
+gives two 6.25 MB app slots for OTA.
 
 Pins are set in `platformio.ini` (`build_flags`), so edit them there.
 DevKitC-1 **v1.1** boards have the LED on GPIO38: use `-DRGB_LED_PIN=38`.
@@ -75,7 +80,9 @@ MQTT. The prebuilt release binaries are therefore usable without
 recompiling.
 
 Holding the **BOOT** button for 3 s forces the access point for 5 minutes,
-for example to move the amp to another network. The stored network can be
+for example to move the amp to another network. A press counts only once
+the button has been seen released after start-up, so a GPIO0 held low never
+opens the access point by itself. The stored network can be
 changed or forgotten at any time from `/wifi`. `WIFI_SSID` / `WIFI_PASSWORD`
 in `config.h` are only an optional default.
 
