@@ -32,13 +32,14 @@ void Vmin2PopCallback(void *)  { stereoVolume(false, 1); }
 void VplusPopCallback(void *)  { stereoVolume(true, 0); }   // pont : 2 canaux
 void VminPopCallback(void *)   { stereoVolume(false, 0); }
 
-// Volume absolu (commande distante)
-void setUserVolume(uint8_t ch, int16_t v)
+// Volume absolu (commande distante) ; faux si le canal est éteint
+bool setUserVolume(uint8_t ch, int16_t v)
 {
-  setVolumeLevel(ch, v);
+  if (!setVolumeLevel(ch, v)) return false;
   VolWanted[ch] = Volval[ch];
   if (bridgeState) VolWanted[ch ? 0 : 1] = Volval[ch];
   displayVolume();
+  return true;
 }
 
 /************************************
@@ -70,9 +71,16 @@ void setBridge(uint8_t s)
   updateToggle(bridge, bridgeState, PSTR("Bridge Active"), PSTR("Bridge Inactive"));
   showVolSync();
 
-  delay(100);
+  guardDelay(100);
   setHC(HC_BRIDGE, 0, bridgeState);
   setHC(HC_BRIDGE, 1, bridgeState);
+
+  // Filtre : inactif en pont sur les deux moitiés (comme l'affiche l'écran,
+  // et pour garder deux moitiés identiques), réglage stéréo rétabli ensuite
+  for (uint8_t ch = 0; ch < 2; ch++) {
+    setHC(HC_FILTER, ch, FilterState[ch] && !bridgeState);
+    if (!bridgeState) updateToggle(ch ? filter2 : filter1, FilterState[ch], PSTR("Filter Active"), PSTR("Filter Inactive"));
+  }
 
   // Si l'écran affiche l'accueil, basculer sur la bonne page
   if (CPage == PAGE_HOME || CPage == PAGE_HOME_BR) setPage(homePage());
@@ -129,18 +137,21 @@ void setLift(uint8_t ch, uint8_t s)
   updateToggle(ch ? lift2 : lift1, LiftState[ch], PSTR("Input Lift Active"), PSTR("Input Lift Inactive"));
 }
 
-void setFilter(uint8_t ch, uint8_t s)
+// Faux en mode pont : filtre inactif sur les deux moitiés
+bool setFilter(uint8_t ch, uint8_t s)
 {
+  if (bridgeState) return false;
   s = s ? 1 : 0;
-  if (s == FilterState[ch]) return;
+  if (s == FilterState[ch]) return true;
   FilterState[ch] = s;
   updateToggle(ch ? filter2 : filter1, s, PSTR("Filter Active"), PSTR("Filter Inactive"));
   // sortie coupée pendant la commutation du filtre
   if (PowerState[ch]) setHC(HC_OUT, ch, 0);
-  delay(100);
+  guardDelay(100);
   setHC(HC_FILTER, ch, s);
-  delay(300);
-  if (PowerState[ch]) setHC(HC_OUT, ch, 1);
+  guardDelay(300);
+  if (PowerState[ch]) setHC(HC_OUT, ch, 1);   // pas de réouverture si une protection a coupé
+  return true;
 }
 
 void setVolStep(uint8_t ch, int16_t v)

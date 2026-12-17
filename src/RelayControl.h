@@ -157,6 +157,31 @@ void writeHC(uint8_t ch)
   pinWrite(csHC[ch], LOW);    // front descendant : valeur mémorisée
 }
 
+/*******************************************************
+ * Attente surveillée
+ *
+ * Les séquences relais (400 ms à l'allumage, délais de commutation)
+ * et les rampes de volume bloquent la boucle. Pendant ces attentes,
+ * la protection DC continue d'être lue toutes les 2 ms : un canal
+ * déjà allumé n'est jamais laissé sans surveillance.
+ * Un appel imbriqué (attente déclenchée par une coupure de sécurité
+ * elle-même lancée depuis une attente) se contente d'attendre.
+ *******************************************************/
+void ProcessDC();                                       // ReadandDispDatas.h
+bool timerElapsed(unsigned long &last, uint16_t interval);   // ProcessDatas.h
+
+void guardDelay(uint16_t ms)
+{
+  static bool inside = false;
+  bool watch = !inside;
+  inside = true;
+  unsigned long t0 = millis();
+  while (millis() - t0 < ms) {
+    if (watch && timerElapsed(lastDCMillis, timer3_ProcDC)) ProcessDC();
+  }
+  if (watch) inside = false;
+}
+
 // Positionne explicitement une sortie (plus de bascule : l'état
 // matériel ne peut plus se désynchroniser de l'état logiciel)
 void setHC(uint8_t bus, uint8_t ch, uint8_t state)

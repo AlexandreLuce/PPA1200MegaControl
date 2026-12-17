@@ -174,7 +174,8 @@ bool sendStatus()
   txKV(PSTR("cf"), CliftState);
   txKV(PSTR("ft"), FanTemp);
   txKV2(PSTR("lf"), LiftState[0], LiftState[1]);
-  txKV2(PSTR("fl"), FilterState[0], FilterState[1]);
+  // état effectif du relais : filtre toujours inactif en mode pont
+  txKV2(PSTR("fl"), FilterState[0] && !bridgeState, FilterState[1] && !bridgeState);
   txKV2(PSTR("mx"), MaxVol[0], MaxVol[1]);
   txKV2(PSTR("sv"), StartVol[0], StartVol[1]);
   txKV2(PSTR("st"), VolumeStep[0], VolumeStep[1]);
@@ -256,9 +257,9 @@ bool applyRemote(const char *key, long v)
   }
 
   if (!strcmp_P(base, PSTR("p")))   return remotePower(ch, v);
-  if (!strcmp_P(base, PSTR("v")))   { setUserVolume(ch, v); return true; }
+  if (!strcmp_P(base, PSTR("v")))   return setUserVolume(ch, v);   // ERR si canal éteint
   if (!strcmp_P(base, PSTR("lf")))  { setLift(ch, v); return true; }
-  if (!strcmp_P(base, PSTR("fl")))  { setFilter(ch, v); return true; }
+  if (!strcmp_P(base, PSTR("fl")))  return setFilter(ch, v);       // ERR en mode pont
   if (!strcmp_P(base, PSTR("mx")))  { setMaxVol(ch, v); return true; }
   if (!strcmp_P(base, PSTR("sv")))  { setStartVol(ch, v); return true; }
   if (!strcmp_P(base, PSTR("st")))  { setVolStep(ch, v); return true; }

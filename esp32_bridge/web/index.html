@@ -154,6 +154,8 @@ button{font:inherit;color:inherit}
 
 .module.locked .knob,.module.locked button{pointer-events:none}
 .module.locked{opacity:.45}
+/* canal éteint : volume inactif (le DAC reste à 0, l'ampli refuse) */
+.module.standby .knob,.module.standby .stp{pointer-events:none;opacity:.4}
 
 /* ---------- Réglages ---------- */
 .settings{margin-top:16px;padding:6px 20px 20px}
@@ -401,22 +403,23 @@ function maxVol(m) { return m.bridge ? Math.min(num(S.mx1, VMAX), num(S.mx2, VMA
 function wireModule(m) {
   const el = $("#m" + m.id), knob = $(".knob", el), kv = "v" + m.ch;
   const clamp = v => Math.max(0, Math.min(maxVol(m), v));
+  const vol = v => { if (!el.classList.contains("standby")) cmdSoon(kv, v); };   // canal éteint : rien
   $(".power", el).onclick = () => cmd("p" + m.ch, val("p" + m.ch) ? 0 : 1);
   $$(".stp", el).forEach(b => b.onclick = () => {
     const step = num(S["st" + m.ch], 1) * +b.dataset.d;
-    cmdSoon(kv, clamp(num(val(kv)) + step));
+    vol(clamp(num(val(kv)) + step));
   });
   const fromPointer = e => {
     const r = knob.getBoundingClientRect();
     const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
     return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
   };
-  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); cmdSoon(kv, fromPointer(e)); };
-  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val(kv)) cmdSoon(kv, v); } };
-  knob.onwheel = e => { e.preventDefault(); cmdSoon(kv, clamp(num(val(kv)) + (e.deltaY < 0 ? 1 : -1))); };
+  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); vol(fromPointer(e)); };
+  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val(kv)) vol(v); } };
+  knob.onwheel = e => { e.preventDefault(); vol(clamp(num(val(kv)) + (e.deltaY < 0 ? 1 : -1))); };
   knob.onkeydown = e => {
     const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
-    if (d) { e.preventDefault(); cmdSoon(kv, clamp(num(val(kv)) + d)); }
+    if (d) { e.preventDefault(); vol(clamp(num(val(kv)) + d)); }
   };
 }
 
@@ -437,6 +440,8 @@ function updModule(m) {
   el.classList.toggle("locked", !ready);
 
   const on = !!val("p" + c);
+  el.classList.toggle("standby", S["p" + c] !== 1);   // état réel (pas l'affichage optimiste)
+  $(".knob", el).setAttribute("aria-disabled", S["p" + c] !== 1);
   const pw = $(".power", el);
   pw.classList.toggle("on", on);
   pw.classList.toggle("wait", ("p" + c) in pending);

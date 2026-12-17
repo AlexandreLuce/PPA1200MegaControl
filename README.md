@@ -11,16 +11,20 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
 
 ## Features
 
-- Per-channel power sequencing: supply relay, then output relay after 400 ms.
-  There is an 8 s minimum delay before a restart, and auto-start is available.
+- Per-channel power sequencing: supply relay, then output relay after 400 ms,
+  with the DAC at zero and the DC protection checked just before the output
+  relay closes. There is an 8 s minimum delay before a restart, and
+  auto-start is available.
 - Volume through the two AD7545 DACs used as attenuators, with an 81-step
   table and a 2 ms/step ramp (no zipper noise). In bridge mode both DACs
   are loaded **at the same instant**.
 - Protections: instant cut on DC fault or supply failure (both channels in
   bridge mode), clip limiter, power limiter (RMS and 1.5 × peak, up to
-  1200 W), and fan high speed with hysteresis.
+  1200 W), and fan high speed with hysteresis. The DC input stays monitored
+  during relay delays and volume ramps.
 - Input/chassis ground lift, filter, bridge mode and volume sync, all stored
-  in EEPROM.
+  in EEPROM. The filter is forced off in bridge mode, so both halves of the
+  bridge stay identical, and comes back when you return to stereo.
 - Cumulative running time (controller on / amp on) recorded in a
   wear-levelled EEPROM ring.
 - **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)):
@@ -110,6 +114,16 @@ Wiring (Mega side):
   - asymmetric fan hysteresis;
   - auto-start precedence bug;
   - wrong Nextion component names on the bridge and info pages.
+- Safety review:
+  - the DC input is read every 2 ms even during relay delays (400 ms at
+    power-on, filter switching) and volume ramps; before, a fault on a
+    running channel could go unseen for about half a second;
+  - at power-on the DAC is set to zero and the DC input is checked before
+    the output relay closes; a fault aborts the power-on;
+  - volume changes are refused while a channel is off, so a channel can
+    no longer start at a volume set while it was off;
+  - the filter relay is forced off in bridge mode, as the touchscreen
+    already showed.
 - Settings changed remotely now update the touchscreen widgets as well.
 - Power limit up to 1200 W; cumulative running time stored in EEPROM.
 - Serial3 link to the ESP32 bridge: checksummed text protocol, command

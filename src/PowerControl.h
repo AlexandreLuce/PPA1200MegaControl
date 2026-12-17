@@ -1,9 +1,12 @@
 /*******************************************************
  * Power control
  *
- * Séquence d'allumage : relais alim -> 400 ms -> relais de sortie
+ * Séquence d'allumage : relais alim -> 400 ms -> DAC à 0
+ *                       -> contrôle DC -> relais de sortie -> rampe
  * Séquence d'extinction : volume à 0 -> relais de sortie -> délai
  *                         -> relais alim
+ * Pendant tous les délais, la protection DC des canaux allumés
+ * reste lue (guardDelay, RelayControl.h).
  *******************************************************/
 
 bool supplyPresent(uint8_t ch)
@@ -35,14 +38,20 @@ void displayPower()
   }
 }
 
-void powerOnChannel(uint8_t ch)
+// Faux si une protection a coupé le canal pendant l'allumage
+bool powerOnChannel(uint8_t ch)
 {
   setHC(HC_POWER, ch, 1);
-  delay(400);
-  setHC(HC_OUT, ch, 1);
-  PowerState[ch] = 1;
+  guardDelay(400);             // l'autre canal reste surveillé
+  Volval[ch] = 0;              // DAC à 0 avant de fermer le relais de sortie
+  writeVolume(ch);
   faultLatch[ch] = 0;
-  VolumeStart(ch);
+  PowerState[ch] = 1;          // canal surveillé à partir d'ici
+  ProcessDC();                 // défaut DC : coupure AVANT la fermeture de la sortie
+  if (!PowerState[ch]) return false;
+  setHC(HC_OUT, ch, 1);
+  VolumeStart(ch);             // rampe surveillée (guardDelay)
+  return PowerState[ch];
 }
 
 // Coupe les canaux indiqués par mask (bit0 = Ch1, bit1 = Ch2)
@@ -51,14 +60,14 @@ void powerOffMask(uint8_t mask, uint16_t relayDelay, bool fade)
 {
   VolumeStopMask(mask, fade);
   for (uint8_t ch = 0; ch < 2; ch++) {
-    if (mask & (1 << ch)) setHC(HC_OUT, ch, 0);
-  }
-  delay(relayDelay);
-  for (uint8_t ch = 0; ch < 2; ch++) {
     if (mask & (1 << ch)) {
-      setHC(HC_POWER, ch, 0);
-      PowerState[ch] = 0;
+      setHC(HC_OUT, ch, 0);
+      PowerState[ch] = 0;      // sortie ouverte : le canal est considéré éteint
     }
+  }
+  guardDelay(relayDelay);      // les canaux encore allumés restent surveillés
+  for (uint8_t ch = 0; ch < 2; ch++) {
+    if (mask & (1 << ch)) setHC(HC_POWER, ch, 0);
   }
 }
 
@@ -75,8 +84,9 @@ void toggleStereoPower(uint8_t ch)
 {
   if (channelReady(ch)) {
     if (powerDelayElapsed(ch)) {
-      powerOnChannel(ch);
-      if (ch == 0) MSG("Ch1 ON"); else MSG("Ch2 ON");
+      if (powerOnChannel(ch)) {   // sinon le message de défaut reste affiché
+        if (ch == 0) MSG("Ch1 ON"); else MSG("Ch2 ON");
+      }
     }
     else {
       if (ch == 0) MSG("Wait for Ch1 ON"); else MSG("Wait for Ch2 ON");
@@ -98,16 +108,20 @@ void toggleBridgePower()
   if (channelReady(0) && channelReady(1)) {
     if (powerDelayElapsed(0) && powerDelayElapsed(1)) {
       setHC(HC_POWER, 0, 1);
-      delay(400);
+      guardDelay(400);
       setHC(HC_POWER, 1, 1);
-      delay(400);
-      setHC(HC_OUT, 0, 1);
-      setHC(HC_OUT, 1, 1);
-      PowerState[0] = 1;
-      PowerState[1] = 1;
+      guardDelay(400);
+      Volval[0] = Volval[1] = 0;   // DAC à 0 avant de fermer les relais de sortie
+      writeVolumeMask(3);
       faultLatch[0] = faultLatch[1] = 0;
-      VolumeStart(0);   // fondu identique sur les deux canaux en mode pont
-      MSG("Power ON");
+      PowerState[0] = PowerState[1] = 1;   // canaux surveillés à partir d'ici
+      ProcessDC();                         // défaut DC : coupure AVANT les sorties
+      if (PowerState[0] && PowerState[1]) {
+        setHC(HC_OUT, 0, 1);
+        setHC(HC_OUT, 1, 1);
+        VolumeStart(0);   // fondu identique sur les deux canaux en mode pont
+        if (PowerState[0]) MSG("Power ON");
+      }
     }
     else {
       MSG("Wait for Power");

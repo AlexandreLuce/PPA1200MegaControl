@@ -49,14 +49,16 @@ void writeVolume(uint8_t ch)
 }
 
 // Amène progressivement les canaux de mask (bit0 = Ch1, bit1 = Ch2)
-// vers target, un pas de table à la fois (les 2 canaux en même temps)
+// vers target, un pas de table à la fois (les 2 canaux en même temps).
+// Seule la descente est permise sur un canal éteint : si une protection
+// coupe un canal pendant une rampe montante, sa rampe s'arrête.
 void rampVolume(uint8_t mask, int16_t target)
 {
   for (;;) {
     uint8_t changed = 0;
     bool moving = false;
     for (uint8_t ch = 0; ch < 2; ch++) {
-      if ((mask & (1 << ch)) && Volval[ch] != target) {
+      if ((mask & (1 << ch)) && Volval[ch] != target && (PowerState[ch] || target < Volval[ch])) {
         Volval[ch] += (target > Volval[ch]) ? 1 : -1;
         changed |= 1 << ch;
         if (Volval[ch] != target) moving = true;
@@ -64,7 +66,7 @@ void rampVolume(uint8_t mask, int16_t target)
     }
     if (changed) writeVolumeMask(changed);
     if (!moving) break;
-    delay(VOL_RAMP_MS);
+    guardDelay(VOL_RAMP_MS);   // protection DC lue entre deux pas
   }
 }
 
@@ -78,12 +80,16 @@ int16_t maxVolume(uint8_t ch)
 
 // Fixe le volume d'un canal (borné, avec rampe). En mode pont,
 // les deux canaux reçoivent toujours la même valeur.
-void setVolumeLevel(uint8_t ch, int16_t v)
+// Canal éteint : refusé, le DAC reste à 0 (sinon le relais de sortie
+// se fermerait au prochain allumage sur un volume réglé à l'aveugle).
+bool setVolumeLevel(uint8_t ch, int16_t v)
 {
+  if (!PowerState[ch]) return false;
   int16_t vmax = maxVolume(ch);
   if (v > vmax) v = vmax;
   if (v < 0) v = 0;
   rampVolume(bridgeState ? 3 : (1 << ch), v);
+  return true;
 }
 
 // Monte / baisse le volume d'un pas (VolumeStep)

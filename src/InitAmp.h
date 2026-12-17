@@ -8,7 +8,7 @@ void InitStates()
   for (uint8_t ch = 0; ch < 2; ch++) {
     uint16_t v = 0;                                     // alim et sortie coupées
     if (LiftState[ch])   v |= 1 << HC_GROUND_LIFT;
-    if (FilterState[ch]) v |= 1 << HC_FILTER;
+    if (FilterState[ch] && !bridgeState) v |= 1 << HC_FILTER;   // filtre inactif en pont
     if (bridgeState)     v |= 1 << HC_BRIDGE;
     HCbusvalue[ch] = v;
   }

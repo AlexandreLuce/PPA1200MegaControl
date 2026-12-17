@@ -32,7 +32,7 @@ On ESP32-WROVER modules GPIO16/17 are used by the PSRAM, so pick other pins.
 | Arduino Mega          | ESP32         | Note |
 |-----------------------|---------------|------|
 | TX3 – pin 14 (5 V)    | RX (see table)| **Level shifting required**: 1 kΩ in series + 2 kΩ to GND, or a BSS138 level shifter |
-| RX3 – pin 15          | TX (see table)| 3.3 V is read as a logic 1 by the Mega (a BSS138 shifter is the cleanest option) |
+| RX3 – pin 15          | TX (see table)| 3.3 V is above the Mega's 3.0 V logic-1 threshold, with a small margin (a BSS138 shifter is the cleanest option) |
 | GND                   | GND           | Common ground is mandatory |
 | 5 V                   | 5V / VIN      | Optional: power the ESP32 from the Mega's 5 V supply (allow ~250 mA peaks for WiFi) |
 
@@ -91,7 +91,8 @@ in `config.h` are only an optional default.
 
 - `/` dashboard, with one module per channel or a single **BRIDGE** module:
   - power button and rotary volume knob (drag, mouse wheel, arrow keys,
-    −/+ buttons) with the max-volume mark;
+    −/+ buttons) with the max-volume mark; the volume controls are
+    inactive while the channel is off;
   - signal / clip / protect LEDs;
   - RMS and peak power meters with the limiter mark;
   - temperature, supply voltage and limiter readouts;
@@ -138,6 +139,9 @@ Commands are absolute values (`p1=1`), so a retry is harmless.
 - Remote power-on goes through the same protections as the touchscreen:
   8 s delay, DC protection and supply check. A refused command returns `ERR`
   and the web page shows the reason.
+- The Mega refuses a volume change while the channel is off, and a filter
+  change in bridge mode (`ERR`). In bridge mode the `fl1` / `fl2` state
+  reports the actual relay, which is always off.
 - Commands are `POST` requests with an `X-PPA: 1` header, which blocks
   cross-site forged requests. Values are checked twice: by the ESP32 (allowed
   key, valid number) and by the Mega (range of each setting).
