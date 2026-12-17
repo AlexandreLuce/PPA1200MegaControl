@@ -1,0 +1,11 @@
+# PlatformIO / VS Code
+.pio/
+.vscode/
+*.code-workspace
+
+# Copie locale des sources d'origine
+backup/
+
+# ESP32 : mots de passe et fichier généré à la compilation
+esp32_bridge/include/config.h
+esp32_bridge/src/web_assets.h

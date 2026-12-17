@@ -1,0 +1,270 @@
+/**********************************************
+ * Réglages + fonctions callback de l'écran Nextion
+ *
+ * Chaque réglage passe par une fonction setXxx() commune à l'écran
+ * et à la commande à distance (ESP32, voir SerialProcess.h). Le widget
+ * de l'écran est toujours mis à jour (updateToggle / updateNumber,
+ * voir Display.h), que sa page soit affichée ou non.
+ *
+ * Signature imposée par la librairie : void f(void *ptr)
+ *********************************************/
+
+/**************************************
+ * Page : Home Stereo / Home Bridge
+ **************************************/
+
+void Pch1PopCallback(void *) { toggleStereoPower(0); }
+void Pch2PopCallback(void *) { toggleStereoPower(1); }
+void PowerPopCallback(void *) { toggleBridgePower(); }
+
+// Volume d'un canal + synchronisation éventuelle de l'autre
+void stereoVolume(bool up, uint8_t ch)
+{
+  userVolume(up, ch);
+  if (VolSyncState == 1 && !bridgeState) userVolume(up, ch ? 0 : 1);
+  displayVolume();
+}
+
+void Vplus1PopCallback(void *) { stereoVolume(true, 0); }
+void Vmin1PopCallback(void *)  { stereoVolume(false, 0); }
+void Vplus2PopCallback(void *) { stereoVolume(true, 1); }
+void Vmin2PopCallback(void *)  { stereoVolume(false, 1); }
+void VplusPopCallback(void *)  { stereoVolume(true, 0); }   // pont : 2 canaux
+void VminPopCallback(void *)   { stereoVolume(false, 0); }
+
+// Volume absolu (commande distante)
+void setUserVolume(uint8_t ch, int16_t v)
+{
+  setVolumeLevel(ch, v);
+  VolWanted[ch] = Volval[ch];
+  if (bridgeState) VolWanted[ch ? 0 : 1] = Volval[ch];
+  displayVolume();
+}
+
+/************************************
+ * Page : Common Settings
+ *************************************/
+
+void setClift(uint8_t s)
+{
+  CliftState = s ? 1 : 0;
+  setHC(HC_CLIFT_FAN, 0, CliftState);
+  updateToggle(Clift, CliftState, PSTR("Chassis Lift Active"), PSTR("Chassis Lift Inactive"));
+}
+
+void showVolSync()
+{
+  updateToggle(VolSync, VolSyncState, PSTR("Volume Sync Active"), PSTR("Volume Sync Inactive"));
+}
+
+void setBridge(uint8_t s)
+{
+  s = s ? 1 : 0;
+  if (s == bridgeState) return;
+
+  // Les canaux sont coupés avant de commuter le relais de pont
+  if (poweredMask()) powerOffMask(poweredMask(), 100, true);
+
+  bridgeState = s;
+  VolSyncState = bridgeState;
+  updateToggle(bridge, bridgeState, PSTR("Bridge Active"), PSTR("Bridge Inactive"));
+  showVolSync();
+
+  delay(100);
+  setHC(HC_BRIDGE, 0, bridgeState);
+  setHC(HC_BRIDGE, 1, bridgeState);
+
+  // Si l'écran affiche l'accueil, basculer sur la bonne page
+  if (CPage == PAGE_HOME || CPage == PAGE_HOME_BR) setPage(homePage());
+}
+
+bool setVolSync(uint8_t s)
+{
+  if (bridgeState) return false;   // forcée en mode pont
+  VolSyncState = s ? 1 : 0;
+  showVolSync();
+  return true;
+}
+
+void setAutoStart(uint8_t ch, uint8_t s)
+{
+  AutoStartState[ch] = s ? 1 : 0;
+  updateNumber(ch ? Autostart2 : Autostart1, AutoStartState[ch]);
+}
+
+void setFanTemp(int16_t v)
+{
+  FanTemp = constrain(v, FAN_TEMP_MIN, FAN_TEMP_MAX);
+  updateNumber(FTemp, FanTemp);
+}
+
+void SelectCliftPopCallback(void *)   { setClift(!CliftState); }
+void SelectbridgePopCallback(void *)  { setBridge(!bridgeState); }
+void SelectVolSyncPopCallback(void *) { setVolSync(!VolSyncState); }
+void SAutostart1PopCallback(void *)   { setAutoStart(0, !AutoStartState[0]); }
+void SAutostart2PopCallback(void *)   { setAutoStart(1, !AutoStartState[1]); }
+void FTplusPopCallback(void *)        { setFanTemp(FanTemp + 1); }
+void FTminPopCallback(void *)         { setFanTemp(FanTemp - 1); }
+
+void saveCommon()
+{
+  EEPROM.update(EE_CLIFT, CliftState);
+  EEPROM.update(EE_VOLSYNC, VolSyncState);
+  EEPROM.update(EE_BRIDGE, bridgeState);
+  EEPROM.update(EE_FANTEMP, FanTemp);
+  EEPROM.update(EE_AUTOSTART1, AutoStartState[0]);
+  EEPROM.update(EE_AUTOSTART2, AutoStartState[1]);
+}
+
+void savesetPopCallback(void *) { saveCommon(); }
+
+/***********************************
+ * Pages : Channel 1 / Channel 2 Settings
+ ***********************************/
+
+void setLift(uint8_t ch, uint8_t s)
+{
+  LiftState[ch] = s ? 1 : 0;
+  setHC(HC_GROUND_LIFT, ch, LiftState[ch]);
+  updateToggle(ch ? lift2 : lift1, LiftState[ch], PSTR("Input Lift Active"), PSTR("Input Lift Inactive"));
+}
+
+void setFilter(uint8_t ch, uint8_t s)
+{
+  s = s ? 1 : 0;
+  if (s == FilterState[ch]) return;
+  FilterState[ch] = s;
+  updateToggle(ch ? filter2 : filter1, s, PSTR("Filter Active"), PSTR("Filter Inactive"));
+  // sortie coupée pendant la commutation du filtre
+  if (PowerState[ch]) setHC(HC_OUT, ch, 0);
+  delay(100);
+  setHC(HC_FILTER, ch, s);
+  delay(300);
+  if (PowerState[ch]) setHC(HC_OUT, ch, 1);
+}
+
+void setVolStep(uint8_t ch, int16_t v)
+{
+  VolumeStep[ch] = constrain(v, 1, VOL_STEP_MAX);
+  updateNumber(ch ? VolStep2 : VolStep1, VolumeStep[ch]);
+}
+
+void setStartVol(uint8_t ch, int16_t v)
+{
+  StartVol[ch] = constrain(v, 0, MaxVol[ch]);
+  updateNumber(ch ? sVol2 : sVol1, StartVol[ch]);
+}
+
+void setMaxVol(uint8_t ch, int16_t v)
+{
+  MaxVol[ch] = constrain(v, 0, VOL_MAX_INDEX);
+  updateNumber(ch ? mVol2 : mVol1, MaxVol[ch]);
+  // le volume de démarrage ne peut pas dépasser le volume max
+  if (StartVol[ch] > MaxVol[ch]) setStartVol(ch, MaxVol[ch]);
+  // ni le volume en cours
+  if (Volval[ch] > maxVolume(ch)) {
+    setVolumeLevel(ch, maxVolume(ch));
+    displayVolume();
+  }
+}
+
+void setClipLimiter(uint8_t ch, uint8_t s)
+{
+  ClipLState[ch] = s ? 1 : 0;
+  updateToggle(ch ? ClipLimCh2 : ClipLimCh1, ClipLState[ch], PSTR("Clip Limiter Active"), PSTR("Clip Limiter Inactive"));
+}
+
+void setPowerLimiter(uint8_t ch, uint8_t s)
+{
+  PwLimitState[ch] = s ? 1 : 0;
+  updateToggle(ch ? PwLim2 : PwLim1, PwLimitState[ch], PSTR("Power Limiter Active"), PSTR("Power Limiter Inactive"));
+}
+
+void setPwLimit(uint8_t ch, int32_t v)
+{
+  PwLimit[ch] = constrain(v, 0, (int32_t)PWR_LIMIT_MAX);
+  updateNumber(ch ? PLimCh2 : PLimCh1, PwLimit[ch]);
+}
+
+// Pas de réglage : 1 W sous 10 W, 5 W sous 100 W, 10 W au-delà
+void changePwLimit(uint8_t ch, bool up)
+{
+  int32_t v = PwLimit[ch];
+  if (up) v += (v >= 100) ? 10 : (v >= 10) ? 5 : 1;
+  else    v -= (v > 100) ? 10 : (v > 10) ? 5 : 1;
+  setPwLimit(ch, v);
+}
+
+void saveChannel(uint8_t ch)
+{
+  EEPROM.update(EE_FILTER[ch], FilterState[ch]);
+  EEPROM.update(EE_LIFT[ch], LiftState[ch]);
+  EEPROM.update(EE_MAXVOL[ch], MaxVol[ch]);
+  EEPROM.update(EE_STARTVOL[ch], StartVol[ch]);
+  EEPROM.update(EE_VOLSTEP[ch], VolumeStep[ch]);
+  EEPROM.update(EE_CLIPL[ch], ClipLState[ch]);
+  EEPROM.put(EE_PWLIMIT[ch], PwLimit[ch]);   // 16 bits (2 octets)
+  EEPROM.update(EE_PWLSTATE[ch], PwLimitState[ch]);
+}
+
+void saveAll()
+{
+  saveCommon();
+  saveChannel(0);
+  saveChannel(1);
+}
+
+// Channel 1
+void Selectlift1PopCallback(void *)   { setLift(0, !LiftState[0]); }
+void Selectfilter1PopCallback(void *) { setFilter(0, !FilterState[0]); }
+void VolStepUp1PopCallback(void *)    { setVolStep(0, VolumeStep[0] + 1); }
+void VolStepDw1PopCallback(void *)    { setVolStep(0, VolumeStep[0] - 1); }
+void SvolUp1PopCallback(void *)       { setStartVol(0, StartVol[0] + 1); }
+void SvolDw1PopCallback(void *)       { setStartVol(0, StartVol[0] - 1); }
+void MvolUp1PopCallback(void *)       { setMaxVol(0, MaxVol[0] + 1); }
+void MvolDw1PopCallback(void *)       { setMaxVol(0, MaxVol[0] - 1); }
+void SClipLimCh1PopCallback(void *)   { setClipLimiter(0, !ClipLState[0]); }
+void SPwLim1PopCallback(void *)       { setPowerLimiter(0, !PwLimitState[0]); }
+void PUpCh1PopCallback(void *)        { changePwLimit(0, true); }
+void PDwCh1PopCallback(void *)        { changePwLimit(0, false); }
+void save1PopCallback(void *)         { saveChannel(0); }
+
+// Channel 2
+void Selectlift2PopCallback(void *)   { setLift(1, !LiftState[1]); }
+void Selectfilter2PopCallback(void *) { setFilter(1, !FilterState[1]); }
+void VolStepUp2PopCallback(void *)    { setVolStep(1, VolumeStep[1] + 1); }
+void VolStepDw2PopCallback(void *)    { setVolStep(1, VolumeStep[1] - 1); }
+void SvolUp2PopCallback(void *)       { setStartVol(1, StartVol[1] + 1); }
+void SvolDw2PopCallback(void *)       { setStartVol(1, StartVol[1] - 1); }
+void MvolUp2PopCallback(void *)       { setMaxVol(1, MaxVol[1] + 1); }
+void MvolDw2PopCallback(void *)       { setMaxVol(1, MaxVol[1] - 1); }
+void SClipLimCh2PopCallback(void *)   { setClipLimiter(1, !ClipLState[1]); }
+void SPwLim2PopCallback(void *)       { setPowerLimiter(1, !PwLimitState[1]); }
+void PUpCh2PopCallback(void *)        { changePwLimit(1, true); }
+void PDwCh2PopCallback(void *)        { changePwLimit(1, false); }
+void save2PopCallback(void *)         { saveChannel(1); }
+
+/*************************************
+ * Navigation between pages
+ *************************************/
+
+void goInfoPagePopCallback(void *)
+{
+  setPage(PAGE_INFO);
+  ProcessTemp();
+}
+
+void backHomePopCallback(void *)
+{
+  setPage(homePage());
+  ProcessTemp();
+}
+
+void goSettingsPopCallback(void *)
+{
+  setPage(PAGE_SETTINGS);
+}
+
+/*******************************************************
+ * End of File
+ *******************************************************/
