@@ -33,6 +33,37 @@
 #define NEX_RET_INVALID_OPERATION       (0x1B)
 
 /*
+ * Version PPA1200MegaControl : nexIdle() est appelée en boucle pendant
+ * l'attente d'une réponse de l'écran (jusqu'à 100 ms par commande si
+ * l'écran ne répond pas). Le programme la redéfinit pour que les
+ * protections de l'ampli continuent de tourner pendant ces attentes.
+ */
+void __attribute__((weak)) nexIdle(void) {}
+
+uint8_t nexTouchPage = 0xFF;
+
+/* Lecture de n octets avec délai maximal global, nexIdle() en attendant */
+static size_t nexReadBytes(uint8_t *buf, size_t n, uint32_t timeout)
+{
+    size_t got = 0;
+    unsigned long t0 = millis();
+    while (got < n)
+    {
+        if (nexSerial.available() > 0)
+        {
+            buf[got++] = nexSerial.read();
+            continue;
+        }
+        if (millis() - t0 >= timeout)
+        {
+            break;
+        }
+        nexIdle();
+    }
+    return got;
+}
+
+/*
  * Receive uint32_t data. 
  * 
  * @param number - save uint32_t data. 
@@ -52,8 +83,7 @@ bool recvRetNumber(uint32_t *number, uint32_t timeout)
         goto __return;
     }
     
-    nexSerial.setTimeout(timeout);
-    if (sizeof(temp) != nexSerial.readBytes((char *)temp, sizeof(temp)))
+    if (sizeof(temp) != nexReadBytes(temp, sizeof(temp), timeout))
     {
         goto __return;
     }
@@ -139,6 +169,7 @@ uint16_t recvRetString(char *buffer, uint16_t len, uint32_t timeout)
         {
             break;
         }
+        nexIdle();
     }
 
     ret = temp.length();
@@ -189,8 +220,7 @@ bool recvRetCommandFinished(uint32_t timeout)
     bool ret = false;
     uint8_t temp[4] = {0};
     
-    nexSerial.setTimeout(timeout);
-    if (sizeof(temp) != nexSerial.readBytes((char *)temp, sizeof(temp)))
+    if (sizeof(temp) != nexReadBytes(temp, sizeof(temp), timeout))
     {
         ret = false;
     }
@@ -250,7 +280,10 @@ void nexLoop(NexTouch *nex_listen_list[])
         }
 
         unsigned long t0 = millis();
-        while (nexSerial.available() < 7 && millis() - t0 < 5) {}
+        while (nexSerial.available() < 7 && millis() - t0 < 5)
+        {
+            nexIdle();
+        }
         if (nexSerial.available() < 7)
         {
             nexSerial.read();               /* événement tronqué : abandon */
@@ -263,7 +296,9 @@ void nexLoop(NexTouch *nex_listen_list[])
         }
         if (0xFF == buf[4] && 0xFF == buf[5] && 0xFF == buf[6])
         {
+            nexTouchPage = buf[1];          /* page affichée pendant le rappel */
             NexTouch::iterate(nex_listen_list, buf[1], buf[2], (int32_t)buf[3]);
+            nexTouchPage = 0xFF;
         }
     }
 }

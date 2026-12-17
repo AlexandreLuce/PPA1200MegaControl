@@ -43,6 +43,10 @@ struct Entity {
   {BINARY, "cl" #n,  n, "Écrêtage",            "{\"icon\":\"mdi:alert-octagon\"}"},       \
   {BINARY, "dc" #n,  n, "Protection DC",       "{\"device_class\":\"problem\",\"payload_on\":\"0\",\"payload_off\":\"1\"}"}, \
   {BINARY, "flt" #n, n, "Coupure protection",  "{\"device_class\":\"problem\"}"},          \
+  {BINARY, "lk" #n,  n, "Verrouillage défaut DC", "{\"device_class\":\"problem\",\"icon\":\"mdi:lock-alert\"}"}, \
+  {BINARY, "oh" #n,  n, "Surchauffe",          "{\"device_class\":\"heat\"}"},             \
+  {BINARY, "out" #n, n, "Enceintes connectées", "{\"icon\":\"mdi:speaker\"}"},           \
+  {BUTTON, "rs" #n,  n, "Réarmer protection DC", "{\"icon\":\"mdi:shield-refresh\"}"},    \
   {SWITCH, "lf" #n,  n, "Ground lift entrée",  SW_CFG},                                   \
   {SWITCH, "fl" #n,  n, "Filtre",              SW_CFG},                                   \
   {SWITCH, "cll" #n, n, "Limiteur d'écrêtage", SW_CFG},                                   \
@@ -62,6 +66,7 @@ const Entity ENTITIES[] = {
   {SENSOR, "up",   0, "Temps depuis le démarrage", "{\"unit_of_measurement\":\"s\",\"device_class\":\"duration\",\"entity_category\":\"diagnostic\"}"},
   {SENSOR, "tup",  0, "Temps sous tension cumulé", MINUTES_OPTS("mdi:timer-outline")},
   {SENSOR, "ton",  0, "Temps ampli allumé cumulé", MINUTES_OPTS("mdi:amplifier")},
+  {BINARY, "wd",   0, "Redémarrage chien de garde", "{\"device_class\":\"problem\",\"entity_category\":\"diagnostic\"}"},
   {BUTTON, "save", 0, "Enregistrer les réglages", "{\"icon\":\"mdi:content-save\"" CFG "}"},
   CHANNEL_ENTITIES(1),
   CHANNEL_ENTITIES(2),

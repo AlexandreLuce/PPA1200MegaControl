@@ -21,6 +21,7 @@ const int EE_VOLSTEP[2]  = {18, 16};
 const int EE_CLIPL[2]    = {26, 30};
 const int EE_PWLIMIT[2]  = {28, 32};   // uint16_t : 28-29 et 32-33
 const int EE_PWLSTATE[2] = {34, 36};
+// EE_DCLOCK = 40 (Safety.h), compteurs de fonctionnement 64..191 (UpTime.h)
 
 // Lit un octet et le garde seulement s'il est dans [minV, maxV]
 void eeReadByte(int addr, uint8_t &value, uint8_t minV, uint8_t maxV)
@@ -61,6 +62,10 @@ void initEEprom()
 
   // En mode pont la synchro du volume est forcée
   if (bridgeState) VolSyncState = 1;
+
+  // Verrouillage après défaut DC (0xFF = EEPROM vierge : aucun)
+  uint8_t lk = EEPROM.read(EE_DCLOCK);
+  dcLock = lk <= 3 ? lk : 0;
 }
 
 /*******************************************************

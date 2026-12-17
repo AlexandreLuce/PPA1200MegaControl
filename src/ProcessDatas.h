@@ -18,7 +18,9 @@ void ProcessDatas()
   /*******************************************************
    * Always Process
    *******************************************************/
-  if (timerElapsed(lastDCMillis, timer3_ProcDC))         ProcessDC();
+  safetyTick();                                          // protection DC (2 ms)
+  powerSequenceTick();                                   // allumages en cours
+  if (timerElapsed(lastDCDispMillis, timer3_DispDC))     ProcessDC();
   if (timerElapsed(lastSupplyMillis, timer6_ProcSupply)) ProcessSupply();
   if (timerElapsed(lastPwrMillis, timer9_ProcPwr))       ProcessPwr();
   if (timerElapsed(lastTempMillis, timer2_ProcTemp))     ProcessTemp();

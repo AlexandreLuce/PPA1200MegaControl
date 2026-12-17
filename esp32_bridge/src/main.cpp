@@ -22,13 +22,18 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 
+// Quand include/config.h manque, __has_include("config.h") trouve un
+// autre fichier du même nom dans le framework ESP-IDF : on vérifie donc
+// une macro propre à notre configuration (WEB_USER).
 #if __has_include("config.h")
 #include "config.h"
-#else
-#error "Copier include/config.example.h en include/config.h et le remplir"
+#endif
+#ifndef WEB_USER
+#warning "include/config.h absent : valeurs par defaut de config.example.h (mots de passe a changer)"
+#include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.0.0"
+#define BRIDGE_VERSION "2.1.0"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
@@ -689,7 +694,11 @@ void updateLed()
   in.mqtt = mqtt.connected();
   in.megaOnline = megaOnline();
   in.megaReady = stateValue("ok") == 1;
-  in.fault = in.megaOnline && (stateValue("flt1") || stateValue("flt2"));
+  // Défaut : coupure par une protection, canal verrouillé (DC),
+  // surchauffe ou redémarrage du Mega par son chien de garde
+  in.fault = in.megaOnline && (stateValue("flt1") || stateValue("flt2") || stateValue("lk1") ||
+                               stateValue("lk2") || stateValue("oh1") || stateValue("oh2") ||
+                               stateValue("wd"));
   in.powered = stateValue("p1") || stateValue("p2");
   in.signal = in.powered && (stateValue("sg1") || stateValue("sg2"));
   led.update(in);

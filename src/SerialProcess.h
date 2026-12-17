@@ -22,29 +22,43 @@
  * Clés (1/2 = canal) :
  *  lecture seule : up (s), sp1/2 (V), t1/2 (°C), dc1/2 (1 = OK),
  *                  sg1/2 (signal), cl1/2 (écrêtage depuis le dernier
- *                  état), flt1/2 (canal coupé par une protection DC
- *                  ou alim, effacé au rallumage), rw1/2, pw1/2 (W),
- *                  fan, ok (1 = initialisation terminée),
- *                  tup / ton (min) : temps cumulé sous tension /
- *                  ampli allumé, fw : version (MMmmpp, 20000 = 2.0.0)
- *  commandes     : p1/2 marche, v1/2 volume (0..80), br pont,
- *                  vs synchro volume, cf ground lift châssis,
- *                  ft temp. ventilateur, lf1/2 ground lift entrée,
- *                  fl1/2 filtre, mx1/2 volume max, sv1/2 volume de
- *                  démarrage, st1/2 pas de volume, cll1/2 limiteur
- *                  d'écrêtage, pll1/2 limiteur de puissance, pl1/2
- *                  limite (W), as1/2 démarrage auto,
- *                  save=1 (EEPROM), req=1 (renvoyer l'état)
- *  En mode pont, p1/p2 et v1/v2 pilotent les deux canaux ensemble.
+ *                  état), flt1/2 (canal coupé par une protection DC,
+ *                  alim ou température, effacé au rallumage),
+ *                  lk1/2 (verrouillé après un défaut DC), oh1/2
+ *                  (surchauffe : signal ou alim coupé), out1/2
+ *                  (enceintes connectées ; p1/2 = 1 dès le début de
+ *                  l'allumage, out1/2 = 1 cinq secondes plus tard),
+ *                  rw1/2, pw1/2 (W), fan, ok (1 = initialisation
+ *                  terminée), wd (1 = redémarré par le chien de
+ *                  garde, effacé au premier allumage), tup / ton (min) :
+ *                  temps cumulé sous tension / ampli allumé,
+ *                  fw : version (MMmmpp, 20100 = 2.1.0)
+ *  commandes     : p1/2 marche, v1/2 volume (0..80), br pont (refusé
+ *                  si un canal est allumé), vs synchro volume,
+ *                  cf ground lift châssis, ft temp. ventilateur,
+ *                  lf1/2 ground lift entrée, fl1/2 filtre (refusé en
+ *                  pont), mx1/2 volume max, sv1/2 volume de démarrage,
+ *                  st1/2 pas de volume, cll1/2 limiteur d'écrêtage,
+ *                  pll1/2 limiteur de puissance, pl1/2 limite (W),
+ *                  as1/2 démarrage auto, rs1/2 réarmement après un
+ *                  défaut DC, save=1 (EEPROM), req=1 (renvoyer l'état)
+ *  En mode pont, p1/p2, v1/v2 et rs1/rs2 pilotent les deux canaux.
  *
  * Contrôle de flux : l'ESP32 n'envoie une commande qu'après l'accusé
- * (A:) de la précédente. Le Mega peut rester bloqué ~1 s (séquence
- * d'allumage, rampe de volume) et son tampon de réception ne fait
- * que 64 octets.
+ * (A:) de la précédente. Le Mega peut rester bloqué quelques centaines
+ * de ms (rampe de volume) et son tampon de réception ne fait que
+ * 64 octets.
+ *
+ * ESP32 absent ou débranché : le Mega fonctionne normalement. Il
+ * n'attend jamais l'ESP32 (émission non bloquante, aucun accusé
+ * attendu), l'entrée RX3 a sa résistance de rappel interne (une ligne
+ * en l'air ne produit pas de caractères parasites) et toutes les
+ * protections sont locales.
  *******************************************************/
 
 #define remoteSerial Serial3
-const unsigned long REMOTE_BAUD     = 115200;
+const uint8_t       REMOTE_RX_PIN    = 15;   // RX3
+const unsigned long REMOTE_BAUD      = 115200;
 const uint16_t      REMOTE_STATUS_MS = 1000;
 
 bool remoteReady = false;              // vrai après le setup (AutoStart terminé)
@@ -57,8 +71,8 @@ bool remoteReady = false;              // vrai après le setup (AutoStart termin
  * Seuls les accusés (A:) attendent de la place si le tampon est
  * plein (< 45 ms) : l'ESP32 en a besoin pour envoyer la suite.
  *******************************************************/
-const uint16_t TX_STATUS_MAX = 360;   // ligne S: complète (~340 octets au pire)
-char     txBuf[512];
+const uint16_t TX_STATUS_MAX = 480;   // ligne S: complète (468 octets au pire ; < 512, tampon de l'ESP32)
+char     txBuf[640];
 uint16_t txLen = 0, txPos = 0;
 uint16_t lineStart = 0;
 uint8_t  lineCs = 0;
@@ -87,6 +101,7 @@ bool txReserve(uint16_t n, bool wait)
     }
     if (sizeof(txBuf) - txLen >= n) return true;
     if (!wait) return false;
+    safetyTick();   // l'UART se vide toujours (< 50 ms), protections actives
   }
 }
 
@@ -159,7 +174,8 @@ bool sendStatus()
   txKV(PSTR("ok"), remoteReady);
   txKV(PSTR("up"), millis() / 1000UL);
   txKV(PSTR("br"), bridgeState);
-  txKV2(PSTR("p"), PowerState[0], PowerState[1]);
+  txKV2(PSTR("p"), channelOn(0), channelOn(1));
+  txKV2(PSTR("out"), PowerState[0], PowerState[1]);
   txKV2(PSTR("v"), Volval[0], Volval[1]);
   txKV2(PSTR("sp"), map(supply[0], 0, 1023, 0, 120), map(supply[1], 0, 1023, 0, 120));
   txKV2(PSTR("t"), Temp[0], Temp[1]);
@@ -167,6 +183,8 @@ bool sendStatus()
   txKV2(PSTR("sg"), signl[0] > 0, signl[1] > 0);
   txKV2(PSTR("cl"), clipLatch[0] || clip[0] >= CLIP_THRESHOLD, clipLatch[1] || clip[1] >= CLIP_THRESHOLD);
   txKV2(PSTR("flt"), faultLatch[0], faultLatch[1]);
+  txKV2(PSTR("lk"), (dcLock & 1) != 0, (dcLock & 2) != 0);
+  txKV2(PSTR("oh"), ((heatMute | heatCut) & 1) != 0, ((heatMute | heatCut) & 2) != 0);
   txKV2(PSTR("rw"), rmsW[0], rmsW[1]);
   txKV2(PSTR("pw"), peakW[0], peakW[1]);
   txKV(PSTR("fan"), FanState);
@@ -185,6 +203,7 @@ bool sendStatus()
   txKV2(PSTR("as"), AutoStartState[0], AutoStartState[1]);
   txKV(PSTR("tup"), uptimeRec.total);
   txKV(PSTR("ton"), uptimeRec.amp);
+  txKV(PSTR("wd"), watchdogReset);
   txKV(PSTR("fw"), FW_VERSION_MAJOR * 10000L + FW_VERSION_MINOR * 100 + FW_VERSION_PATCH);
   lineEnd();
   clipLatch[0] = clipLatch[1] = 0;
@@ -221,16 +240,30 @@ void sendAck(const char *key, bool ok)
  * Exécution d'une commande distante
  *******************************************************/
 
-// Marche / arrêt d'un canal (les deux en mode pont)
+// Marche / arrêt d'un canal (les deux en mode pont). OK dès que
+// l'allumage est lancé (enceintes connectées 5 s plus tard) ; ERR si
+// l'allumage est refusé (défaut DC, verrou, température, alim).
 bool remotePower(uint8_t ch, long v)
 {
   bool want = v != 0;
   if (bridgeState) {
-    if (want != (PowerState[0] && PowerState[1])) toggleBridgePower();
-    return want == (PowerState[0] && PowerState[1]);
+    if (want != (channelOn(0) && channelOn(1))) toggleBridgePower(SRC_REMOTE);
+    return want == (channelOn(0) && channelOn(1));
   }
-  if (want != (PowerState[ch] == 1)) toggleStereoPower(ch);
-  return want == (PowerState[ch] == 1);   // ERR si l'allumage est refusé
+  if (want != channelOn(ch)) toggleStereoPower(ch, SRC_REMOTE);
+  return want == channelOn(ch);
+}
+
+// Changement de mode à distance : seulement ampli éteint (les
+// enceintes doivent peut-être être recâblées, manuel SA §4.10)
+bool remoteBridge(long v)
+{
+  if ((v != 0) != (bridgeState != 0) && (poweredMask() || startMask)) {
+    MSG("Power OFF first");
+    return false;
+  }
+  setBridge(v);
+  return true;
 }
 
 bool applyRemote(const char *key, long v)
@@ -249,7 +282,7 @@ bool applyRemote(const char *key, long v)
   if (ch < 0) {
     if (!strcmp_P(base, PSTR("req")))  return true;
     if (!strcmp_P(base, PSTR("save"))) { saveAll(); return true; }
-    if (!strcmp_P(base, PSTR("br")))   { setBridge(v); return true; }
+    if (!strcmp_P(base, PSTR("br")))   return remoteBridge(v);
     if (!strcmp_P(base, PSTR("vs")))   return setVolSync(v);
     if (!strcmp_P(base, PSTR("cf")))   { setClift(v); return true; }
     if (!strcmp_P(base, PSTR("ft")))   { setFanTemp(v); return true; }
@@ -267,6 +300,7 @@ bool applyRemote(const char *key, long v)
   if (!strcmp_P(base, PSTR("pll"))) { setPowerLimiter(ch, v); return true; }
   if (!strcmp_P(base, PSTR("pl")))  { setPwLimit(ch, v); return true; }
   if (!strcmp_P(base, PSTR("as")))  { setAutoStart(ch, v); return true; }
+  if (!strcmp_P(base, PSTR("rs")))  return v != 0 && remoteUnlock(ch);
   return false;
 }
 
@@ -336,6 +370,17 @@ void ProcessSerial()
     }
   }
 
+  // Changement d'état important (marche, protections) : état envoyé
+  // tout de suite, sans attendre la seconde
+  uint8_t sig = channelOn(0) | channelOn(1) << 1 | PowerState[0] << 2 | PowerState[1] << 3 |
+                faultLatch[0] << 4 | faultLatch[1] << 5 | (dcLock ? 0x40 : 0) |
+                ((heatMute | heatCut) ? 0x80 : 0);
+  static uint8_t lastSig = 0;
+  if (sig != lastSig) {
+    lastSig = sig;
+    statusRequested = true;
+  }
+
   if ((statusRequested || millis() - lastStatusMillis >= REMOTE_STATUS_MS) && sendStatus()) {
     statusRequested = false;
     lastStatusMillis = millis();
@@ -348,6 +393,9 @@ void ProcessSerial()
 void initSerialLink()
 {
   remoteSerial.begin(REMOTE_BAUD);
+  // Rappel interne sur RX3 : ESP32 absent = ligne au repos (niveau
+  // haut), pas de bruit ni de faux caractères
+  pinMode(REMOTE_RX_PIN, INPUT_PULLUP);
 }
 
 /*******************************************************

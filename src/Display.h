@@ -86,12 +86,22 @@ void showToggle(T &obj, uint8_t state, PGM_P textOn, PGM_P textOff)
  * libellés à partir de .val lors de son chargement.
  * Un réglage modifié (écran ou ESP32) est donc écrit dans le widget :
  *  - page affichée     : setValue() (+ libellé), avec accusé
- *  - page non affichée : "<page>.<widget>.val=x", sans attente
+ *  - page non affichée : "<page>.<widget>.val=x" (+ libellé), sans attente
+ *
+ * Les pages de réglage (Ch1Settings, LimSetCh1...) sont ouvertes par
+ * l'écran lui-même, sans passer par le Mega : CPage reste alors sur
+ * Settings. La page d'où vient l'appui en cours (nexTouchPage, fixée
+ * par nexLoop() pendant le rappel) est donc aussi considérée affichée.
  *******************************************************/
 const char NEX_PAGE_NAMES[][13] PROGMEM = {
   "Init", "InitOk", "Home", "HomeBR", "Settings", "CmonSettings",
   "Ch1Settings", "LimSetCh1", "Ch2Settings", "LimSetCh2", "ScreenSet", "InfoPage"
 };
+
+bool pageShown(uint8_t page)
+{
+  return page == CPage || page == nexTouchPage;
+}
 
 void nexSetGlobal(const NexObject &obj, uint32_t value)
 {
@@ -101,20 +111,31 @@ void nexSetGlobal(const NexObject &obj, uint32_t value)
   sendCommand(cmd);
 }
 
+void nexSetGlobalTextP(const NexObject &obj, PGM_P text)
+{
+  char cmd[64];
+  snprintf_P(cmd, sizeof(cmd), PSTR("%S.%s.txt=\"%S\""),
+             NEX_PAGE_NAMES[obj.pageId()], obj.objName(), text);
+  sendCommand(cmd);
+}
+
 // Réglage numérique
 template <class T>
 void updateNumber(T &obj, uint32_t value)
 {
-  if (CPage == obj.pageId()) obj.setValue(value);
+  if (pageShown(obj.pageId())) obj.setValue(value);
   else nexSetGlobal(obj, value);
 }
 
-// Réglage bistable (le libellé n'est réécrit que si la page est affichée)
+// Réglage bistable (valeur + libellé)
 template <class T>
 void updateToggle(T &obj, uint8_t state, PGM_P textOn, PGM_P textOff)
 {
-  if (CPage == obj.pageId()) showToggle(obj, state, textOn, textOff);
-  else nexSetGlobal(obj, state);
+  if (pageShown(obj.pageId())) showToggle(obj, state, textOn, textOff);
+  else {
+    nexSetGlobal(obj, state);
+    nexSetGlobalTextP(obj, state ? textOn : textOff);
+  }
 }
 
 /*******************************************************
@@ -134,7 +155,7 @@ void idleDelay(unsigned long ms)
   unsigned long t0 = millis();
   while (millis() - t0 < ms) {
     ProcessSerial();
-    ProcessDatas();
+    ProcessDatas();   // safetyTick() compris
   }
 }
 
@@ -170,6 +191,18 @@ void showMsgP(PGM_P text)
 }
 #define MSG(s) showMsgP(PSTR(s))
 
+// Message "Ch1..." / "Ch2..." suivi d'un texte en Flash
+void chMsg(uint8_t ch, PGM_P suffix)
+{
+  char buf[sizeof(lastMsg)];
+  buf[0] = 'C';
+  buf[1] = 'h';
+  buf[2] = '1' + ch;
+  strncpy_P(buf + 3, suffix, sizeof(buf) - 4);
+  buf[sizeof(buf) - 1] = '\0';
+  showMsg(buf);
+}
+
 // Efface la zone de message
 void blankmsg()
 {
@@ -203,6 +236,7 @@ void setPage(uint8_t page)
   snprintf_P(cmd, sizeof(cmd), PSTR("page %u"), page);
   sendCommand(cmd);
   CPage = page;
+  nexTouchPage = 0xFF;   // la page de l'appui en cours n'est plus affichée
   invalidateDisplay();
   msgShown = false;
   lastMsg[0] = '\0';

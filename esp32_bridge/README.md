@@ -3,15 +3,21 @@
 An ESP32 connected to **Serial3** of the Arduino Mega adds network control to
 the amplifier. The Nextion touchscreen keeps working as before.
 
-- Hi-fi style web dashboard served by the ESP32, with live meters, volume
-  knobs and settings. In **bridge** mode the two channel modules merge into
+The bridge is optional. All protections run on the Mega, which never waits
+for the ESP32: the amp works the same when the bridge is absent, unpowered
+or disconnected. When the link drops, the web page shows a banner and the
+LED blinks orange, but the amp keeps running from its touchscreen.
+
+- Web dashboard served by the ESP32, styled after the Stage Accompany blue
+  front panel, with live meters, volume knobs and settings. In **bridge** mode the two channel modules merge into
   a single one, as soon as the amp switches, whether from the touchscreen,
   the web page or Home Assistant.
 - WiFi setup from the browser: network scan, password, then stored in
   the ESP32. If the network is unavailable, a **fallback access point**
   with a captive portal opens.
-- MQTT with Home Assistant auto-discovery: 48 entities including power,
-  volume, temperatures, power meters, limiters and cumulative running time.
+- MQTT with Home Assistant auto-discovery: 56 entities including power,
+  volume, temperatures, power meters, limiters, protections (DC lockout with
+  re-arm button, overheat, watchdog) and cumulative running time.
 - RGB status LED (ESP32-S3-DevKitC-1, GPIO48) with a colour code.
 - OTA update of the ESP32, from PlatformIO or from the `/update` page.
   The Mega is still programmed over its own USB port.
@@ -41,7 +47,9 @@ On ESP32-WROVER modules GPIO16/17 are used by the PSRAM, so pick other pins.
 1. Copy `include/config.example.h` to `include/config.h` and fill it in:
    web and OTA passwords, fallback access point password, and optionally
    default WiFi / MQTT settings.
-   `config.h` is git-ignored, so never publish it.
+   `config.h` is git-ignored, so never publish it. Without it the build
+   still works, with a warning, using the default passwords of
+   `config.example.h` (the same as the prebuilt binaries).
 2. Open the `esp32_bridge` folder as a PlatformIO project, then build and
    upload over USB:
    `pio run -e esp32-s3 -t upload`.
@@ -76,7 +84,7 @@ in `config.h` are only an optional default.
 | Colour                     | Meaning |
 |----------------------------|---------|
 | Magenta, breathing         | ESP32 firmware update in progress |
-| Red, fast blink            | A channel was cut by a protection (DC fault or supply failure) |
+| Red, fast blink            | Protection: channel cut (DC, supply, heat), DC lockout, overheat, or Mega restarted by its watchdog |
 | Blue, breathing            | Fallback access point active (WiFi setup) |
 | Blue, blinking             | Connecting to WiFi |
 | Orange, blinking           | No data from the Mega (serial link lost) |
@@ -91,12 +99,19 @@ in `config.h` are only an optional default.
 
 - `/` dashboard, with one module per channel or a single **BRIDGE** module:
   - power button and rotary volume knob (drag, mouse wheel, arrow keys,
-    −/+ buttons) with the max-volume mark; the volume controls are
-    inactive while the channel is off;
-  - signal / clip / protect LEDs;
+    −/+ buttons) with the max-volume mark. The volume controls are
+    inactive until the speakers are connected. During the 5 s start phase
+    the power button pulses yellow and shows "Démarrage";
+  - signal / clip / protect LEDs. Protect lights on a DC fault, a lockout or
+    overheat;
+  - a red strip with a **Réarmer** (re-arm) button when the channel is
+    locked after a DC fault, and a yellow strip during thermal protection;
   - RMS and peak power meters with the limiter mark;
   - temperature, supply voltage and limiter readouts;
-  - settings generated from the entity list, adapted to bridge mode;
+  - settings generated from the entity list, adapted to bridge mode. The
+    stereo / bridge switch is refused while the amp is on (speaker wiring
+    differs);
+  - a banner when the Mega has restarted after a watchdog reset;
   - the last touchscreen message, cumulative running hours and firmware
     versions.
 - `/wifi` network scan, WiFi setup and MQTT broker settings.
@@ -114,9 +129,15 @@ All pages use `WEB_USER` / `WEB_PASSWORD` (HTTP basic auth).
 | `ppa1200/link`         | publish   | `online` / `offline` (serial link with the Mega) |
 | `ppa1200/cmd/<key>`    | subscribe | numeric value (`1`/`0`, `ON`/`OFF`, `25`…) |
 
-Examples: `ppa1200/cmd/p1` ← `1` powers channel 1 on, `ppa1200/cmd/v1` ← `30`
-sets the volume to 30/80, and `ppa1200/cmd/save` ← `1` stores the settings in
-EEPROM. An empty broker address disables MQTT (web interface only).
+Examples:
+- `ppa1200/cmd/p1` ← `1` powers channel 1 on;
+- `ppa1200/cmd/v1` ← `30` sets the volume to 30/80;
+- `ppa1200/cmd/rs1` ← `1` re-arms channel 1 after a DC fault;
+- `ppa1200/cmd/save` ← `1` stores the settings in EEPROM.
+
+State keys `p1/p2` are 1 as soon as a power-on starts, and `out1/out2` once
+the speakers are connected (5 s later). `lk1/lk2` flag a DC lockout,
+`oh1/oh2` thermal protection, and `wd` a watchdog reset. An empty broker address disables MQTT (web interface only).
 
 ## Serial protocol and flow control
 
@@ -129,16 +150,25 @@ uses text lines `<type>:<data>*<XOR checksum>`:
 - `C:` command sent by the ESP32.
 
 The ESP32 sends **one command at a time** and waits for its `A:` acknowledge
-(3 s timeout, one retry). The Mega can be busy for about a second during a
-power-on sequence, and its serial receive buffer is only 64 bytes. Repeated
+(3 s timeout, one retry). The Mega can be busy for a few hundred ms (volume
+ramp), and its serial receive buffer is only 64 bytes. A full state line is
+sent at once on any power or protection change. Repeated
 commands on the same key (volume knob, Home Assistant slider) are coalesced.
 Commands are absolute values (`p1=1`), so a retry is harmless.
 
 ## Security
 
 - Remote power-on goes through the same protections as the touchscreen:
-  8 s delay, DC protection and supply check. A refused command returns `ERR`
-  and the web page shows the reason.
+  - 8 s delay;
+  - DC protection and lockout;
+  - temperature;
+  - supply check.
+
+  A refused command returns `ERR`, and the web page shows the reason.
+- A channel locked after a DC fault is never restarted remotely. It must be
+  re-armed first (`rs1` / `rs2`, or a double press on the touchscreen), after
+  checking the amp and speakers.
+- Stereo / bridge changes (`br`) are refused while a channel is on.
 - The Mega refuses a volume change while the channel is off, and a filter
   change in bridge mode (`ERR`). In bridge mode the `fl1` / `fl2` state
   reports the actual relay, which is always off.

@@ -50,6 +50,14 @@ void nexLoop(NexTouch *nex_listen_list[]);
 bool recvRetNumber(uint32_t *number, uint32_t timeout = 100);
 uint16_t recvRetString(char *buffer, uint16_t len, uint32_t timeout = 100);
 void sendCommand(const char* cmd);
+
+/* Version PPA1200MegaControl : appelée pendant les attentes de réponse
+ * de l'écran (définition faible, vide par défaut, à redéfinir). */
+void nexIdle(void);
+
+/* Version PPA1200MegaControl : page de l'appui en cours de traitement
+ * (valable pendant le rappel lancé par nexLoop, 0xFF sinon). */
+extern uint8_t nexTouchPage;
 bool recvRetCommandFinished(uint32_t timeout = 100);
 
 #endif /* #ifndef __NEXHARDWARE_H__ */

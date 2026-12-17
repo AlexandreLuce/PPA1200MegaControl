@@ -13,9 +13,9 @@
  * Page : Home Stereo / Home Bridge
  **************************************/
 
-void Pch1PopCallback(void *) { toggleStereoPower(0); }
-void Pch2PopCallback(void *) { toggleStereoPower(1); }
-void PowerPopCallback(void *) { toggleBridgePower(); }
+void Pch1PopCallback(void *) { toggleStereoPower(0, SRC_LOCAL); }
+void Pch2PopCallback(void *) { toggleStereoPower(1, SRC_LOCAL); }
+void PowerPopCallback(void *) { toggleBridgePower(SRC_LOCAL); }
 
 // Volume d'un canal + synchronisation éventuelle de l'autre
 void stereoVolume(bool up, uint8_t ch)
@@ -46,10 +46,17 @@ bool setUserVolume(uint8_t ch, int16_t v)
  * Page : Common Settings
  *************************************/
 
+// Commutation de masse : son coupé (fondu) le temps du basculement
 void setClift(uint8_t s)
 {
-  CliftState = s ? 1 : 0;
-  setHC(HC_CLIFT_FAN, 0, CliftState);
+  s = s ? 1 : 0;
+  if (s != CliftState) {
+    uint8_t m = muteBegin(3);
+    CliftState = s;
+    setHC(HC_CLIFT_FAN, 0, CliftState);
+    if (m) guardDelay(50);
+    muteEnd(m);
+  }
   updateToggle(Clift, CliftState, PSTR("Chassis Lift Active"), PSTR("Chassis Lift Inactive"));
 }
 
@@ -64,7 +71,9 @@ void setBridge(uint8_t s)
   if (s == bridgeState) return;
 
   // Les canaux sont coupés avant de commuter le relais de pont
-  if (poweredMask()) powerOffMask(poweredMask(), 100, true);
+  // (manuel SA §4.10 : le câblage des enceintes doit peut-être changer)
+  powerOffAll();
+  heatMute = 0;
 
   bridgeState = s;
   VolSyncState = bridgeState;
@@ -108,7 +117,8 @@ void setFanTemp(int16_t v)
 
 void SelectCliftPopCallback(void *)   { setClift(!CliftState); }
 void SelectbridgePopCallback(void *)  { setBridge(!bridgeState); }
-void SelectVolSyncPopCallback(void *) { setVolSync(!VolSyncState); }
+// Refusé en mode pont : le bouton (qui a basculé tout seul) est remis
+void SelectVolSyncPopCallback(void *) { if (!setVolSync(!VolSyncState)) showVolSync(); }
 void SAutostart1PopCallback(void *)   { setAutoStart(0, !AutoStartState[0]); }
 void SAutostart2PopCallback(void *)   { setAutoStart(1, !AutoStartState[1]); }
 void FTplusPopCallback(void *)        { setFanTemp(FanTemp + 1); }
@@ -130,10 +140,17 @@ void savesetPopCallback(void *) { saveCommon(); }
  * Pages : Channel 1 / Channel 2 Settings
  ***********************************/
 
+// Ground lift d'entrée : son coupé (fondu) le temps du basculement
 void setLift(uint8_t ch, uint8_t s)
 {
-  LiftState[ch] = s ? 1 : 0;
-  setHC(HC_GROUND_LIFT, ch, LiftState[ch]);
+  s = s ? 1 : 0;
+  if (s != LiftState[ch]) {
+    uint8_t m = muteBegin(1 << ch);
+    LiftState[ch] = s;
+    setHC(HC_GROUND_LIFT, ch, s);
+    if (m) guardDelay(50);
+    muteEnd(m);
+  }
   updateToggle(ch ? lift2 : lift1, LiftState[ch], PSTR("Input Lift Active"), PSTR("Input Lift Inactive"));
 }
 
@@ -145,12 +162,18 @@ bool setFilter(uint8_t ch, uint8_t s)
   if (s == FilterState[ch]) return true;
   FilterState[ch] = s;
   updateToggle(ch ? filter2 : filter1, s, PSTR("Filter Active"), PSTR("Filter Inactive"));
-  // sortie coupée pendant la commutation du filtre
-  if (PowerState[ch]) setHC(HC_OUT, ch, 0);
-  guardDelay(100);
+  // fondu, enceintes déconnectées pendant la commutation, puis retour
+  uint8_t m = muteBegin(1 << ch);
+  if (m) {
+    setHC(HC_OUT, ch, 0);
+    guardDelay(100);
+  }
   setHC(HC_FILTER, ch, s);
-  guardDelay(300);
-  if (PowerState[ch]) setHC(HC_OUT, ch, 1);   // pas de réouverture si une protection a coupé
+  if (m) {
+    guardDelay(300);
+    if (PowerState[ch]) setHC(HC_OUT, ch, 1);   // pas de reconnexion si une protection a coupé
+  }
+  muteEnd(m);
   return true;
 }
 
@@ -226,8 +249,16 @@ void saveAll()
 }
 
 // Channel 1
+// Filtre refusé en mode pont : le bouton (qui a basculé tout seul) est remis
+void filterTouched(uint8_t ch)
+{
+  if (!setFilter(ch, !FilterState[ch])) {
+    updateToggle(ch ? filter2 : filter1, 0, PSTR("Filter Active"), PSTR("Filter Inactive"));
+  }
+}
+
 void Selectlift1PopCallback(void *)   { setLift(0, !LiftState[0]); }
-void Selectfilter1PopCallback(void *) { setFilter(0, !FilterState[0]); }
+void Selectfilter1PopCallback(void *) { filterTouched(0); }
 void VolStepUp1PopCallback(void *)    { setVolStep(0, VolumeStep[0] + 1); }
 void VolStepDw1PopCallback(void *)    { setVolStep(0, VolumeStep[0] - 1); }
 void SvolUp1PopCallback(void *)       { setStartVol(0, StartVol[0] + 1); }
@@ -242,7 +273,7 @@ void save1PopCallback(void *)         { saveChannel(0); }
 
 // Channel 2
 void Selectlift2PopCallback(void *)   { setLift(1, !LiftState[1]); }
-void Selectfilter2PopCallback(void *) { setFilter(1, !FilterState[1]); }
+void Selectfilter2PopCallback(void *) { filterTouched(1); }
 void VolStepUp2PopCallback(void *)    { setVolStep(1, VolumeStep[1] + 1); }
 void VolStepDw2PopCallback(void *)    { setVolStep(1, VolumeStep[1] - 1); }
 void SvolUp2PopCallback(void *)       { setStartVol(1, StartVol[1] + 1); }
@@ -262,13 +293,14 @@ void save2PopCallback(void *)         { saveChannel(1); }
 void goInfoPagePopCallback(void *)
 {
   setPage(PAGE_INFO);
-  ProcessTemp();
+  displayTemp();
 }
 
 void backHomePopCallback(void *)
 {
   setPage(homePage());
-  ProcessTemp();
+  displayTemp();
+  displayPower();
 }
 
 void goSettingsPopCallback(void *)

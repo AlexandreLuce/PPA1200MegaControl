@@ -29,6 +29,14 @@ void AutoStart()
   bool a1 = AutoStartState[0] == 1;
   bool a2 = AutoStartState[1] == 1;
 
+  // Redémarrage par le chien de garde : le programme s'est bloqué, on
+  // ne rallume rien tout seul (l'utilisateur rallume à la main)
+  if (watchdogReset && (a1 || a2)) {
+    MSG("Watchdog Reset");
+    idleDelay(3000);
+    a1 = a2 = false;
+  }
+
   if (a1 || a2) {
     MSG("AutoStart");
     idleDelay(2000);
@@ -43,14 +51,17 @@ void AutoStart()
     // mesures fraîches avant d'allumer
     ProcessDC();
     ProcessSupply();
+    ProcessTemp();
 
+    // canal verrouillé après un défaut DC, trop chaud... : refusé avec
+    // un message ; l'enceinte n'est connectée que 5 s après l'alim
     if (bridgeState) {
-      toggleBridgePower();
+      toggleBridgePower(SRC_AUTO);
     }
     else {
-      if (a1) toggleStereoPower(0);
-      if (a1 && a2) idleDelay(1500);   // protections actives entre les 2 canaux
-      if (a2) toggleStereoPower(1);
+      if (a1) toggleStereoPower(0, SRC_AUTO);
+      if (a1 && a2) idleDelay(1500);   // relais d'alim décalés (appel de courant)
+      if (a2) toggleStereoPower(1, SRC_AUTO);
     }
   }
   else {
@@ -58,7 +69,9 @@ void AutoStart()
   }
 
   ProcessTemp();
-  MSG("Init OK");
+  if (watchdogReset) MSG("Watchdog Reset");
+  else if (dcLock) MSG("DC Lock:Check amp");
+  else if (!startMask) MSG("Init OK");
 }
 
 /*******************************************************

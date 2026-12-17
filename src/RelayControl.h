@@ -91,8 +91,11 @@ struct FastPin {
 };
 FastPin csHC[2], csAD[2];
 
-FastPin fastPin(uint8_t pin)
+// Broche en sortie, au niveau "high" dès sa première impulsion
+// (le registre PORT est écrit avant le passage en sortie)
+FastPin fastPin(uint8_t pin, bool high)
 {
+  digitalWrite(pin, high ? HIGH : LOW);
   pinMode(pin, OUTPUT);
   FastPin p = { portOutputRegister(digitalPinToPort(pin)), digitalPinToBitMask(pin) };
   return p;
@@ -127,20 +130,32 @@ inline void pinWrite2(const FastPin &a, const FastPin &b, bool high)
   SREG = sreg;
 }
 
-// Configure les CS et charge 0 dans les latches 74HC373 et les DAC
-// (relais au repos, volume à 0) : à appeler après initBus()
+// Volume à 0 puis tous les relais au repos (alim, sortie, pont,
+// filtre, lifts, ventilateur). Sans attente ni écran : sert au
+// démarrage et dans l'interruption du chien de garde.
+void forceSafeOutputs()
+{
+  pinWrite2(csHC[0], csHC[1], LOW);    // latches relais verrouillés
+  writeBus(0);
+  pinWrite2(csAD[0], csAD[1], LOW);    // DAC transparents : code 0
+  delayMicroseconds(2);
+  pinWrite2(csAD[0], csAD[1], HIGH);   // front montant : DAC à 0 (son coupé)
+  delayMicroseconds(20);
+  pinWrite2(csHC[0], csHC[1], HIGH);   // latches transparents : relais à 0
+  delayMicroseconds(2);
+  pinWrite2(csHC[0], csHC[1], LOW);    // mémorisé
+}
+
+// Configure les CS puis met l'ampli dans l'état sûr : à appeler après
+// initBus(). Les CS passent en sortie directement au niveau "repos"
+// (HC bas = latch verrouillé, AD haut = DAC verrouillé).
 void initChipSelects()
 {
   for (uint8_t ch = 0; ch < 2; ch++) {
-    csHC[ch] = fastPin(CS_HC[ch]);
-    csAD[ch] = fastPin(CS_AD[ch]);
+    csHC[ch] = fastPin(CS_HC[ch], false);
+    csAD[ch] = fastPin(CS_AD[ch], true);
   }
-  writeBus(0);
-  pinWrite2(csHC[0], csHC[1], HIGH);   // latches relais transparents
-  pinWrite2(csAD[0], csAD[1], LOW);    // DAC transparents
-  delayMicroseconds(10);
-  pinWrite2(csHC[0], csHC[1], LOW);    // mémorisé : relais au repos
-  pinWrite2(csAD[0], csAD[1], HIGH);   // front montant : code 0 chargé
+  forceSafeOutputs();
 }
 
 /*******************************************************
@@ -162,24 +177,17 @@ void writeHC(uint8_t ch)
  *
  * Les séquences relais (400 ms à l'allumage, délais de commutation)
  * et les rampes de volume bloquent la boucle. Pendant ces attentes,
- * la protection DC continue d'être lue toutes les 2 ms : un canal
- * déjà allumé n'est jamais laissé sans surveillance.
- * Un appel imbriqué (attente déclenchée par une coupure de sécurité
- * elle-même lancée depuis une attente) se contente d'attendre.
+ * safetyTick() (Safety.h) continue de lire la protection DC toutes
+ * les 2 ms : un canal déjà allumé n'est jamais laissé sans
+ * surveillance. safetyTick() n'attend jamais et n'utilise pas
+ * l'écran : elle peut être appelée de n'importe où.
  *******************************************************/
-void ProcessDC();                                       // ReadandDispDatas.h
-bool timerElapsed(unsigned long &last, uint16_t interval);   // ProcessDatas.h
+void safetyTick();   // Safety.h
 
 void guardDelay(uint16_t ms)
 {
-  static bool inside = false;
-  bool watch = !inside;
-  inside = true;
   unsigned long t0 = millis();
-  while (millis() - t0 < ms) {
-    if (watch && timerElapsed(lastDCMillis, timer3_ProcDC)) ProcessDC();
-  }
-  if (watch) inside = false;
+  while (millis() - t0 < ms) safetyTick();
 }
 
 // Positionne explicitement une sortie (plus de bascule : l'état

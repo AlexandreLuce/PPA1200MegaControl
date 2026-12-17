@@ -4,12 +4,13 @@
  * + passerelle ESP32 optionnelle (Serial3, page web / Home Assistant)
  *******************************************************************/
 #define FW_VERSION_MAJOR 2
-#define FW_VERSION_MINOR 0
+#define FW_VERSION_MINOR 1
 #define FW_VERSION_PATCH 0
 
 #include <Arduino.h>
 #include <EEPROM.h>
 #include <avr/pgmspace.h>
+#include <avr/wdt.h>
 #include "Nextion.h"
 
 /*******************************************************************
@@ -44,8 +45,9 @@ enum InputIndex : uint8_t {
  * Timers configuration (ms)
  *******************************************************************/
 const uint16_t timer1_lcdmsg     = 10000;  // effacement du message
-const uint16_t timer2_ProcTemp   = 30000;
-const uint16_t timer3_ProcDC     = 2;
+const uint16_t timer2_ProcTemp   = 2000;   // température + protection thermique
+const uint16_t timer3_ProcDC     = 2;      // lecture de la protection DC
+const uint16_t timer3_DispDC     = 50;     // affichage / signalement des défauts DC
 const uint16_t timer4_ProcSignal = 250;
 const uint16_t timer5_ProcClip   = 20;
 const uint16_t timer6_ProcSupply = 100;
@@ -66,6 +68,21 @@ const uint8_t  VOL_STEP_MAX        = 5;
 const uint8_t  FAN_TEMP_MIN        = 20;
 const uint8_t  FAN_TEMP_MAX        = 65;
 const uint16_t PWR_LIMIT_MAX       = 1200; // W, limite réglable max
+
+// Séquence d'allumage (manuel SA PPA1200 §4.5)
+const uint16_t PWR_STAGGER_MS       = 400;  // écart mini entre deux relais d'alim (appel de courant)
+const uint16_t PWR_SPEAKER_DELAY_MS = 5000; // alim -> enceintes : stabilisation des amplis
+const uint16_t PWR_SUPPLY_WAIT_MS   = 1000; // attente max en plus que l'alim soit présente
+const uint16_t TRIP_POWER_DELAY_MS  = 100;  // coupure : sortie ouverte -> alim coupée
+
+// Protection thermique (manuel SA PPA1200 §5.5), °C comme l'affichage
+const uint8_t  TEMP_MUTE           = 85;   // >= : signal coupé (fondu), canal allumé
+const uint8_t  TEMP_CUT            = 90;   // >= : alimentation coupée
+const uint8_t  TEMP_RESUME         = 80;   // <  : signal / alim rétablis ; allumage refusé au-dessus
+const uint16_t TEMP_SENSOR_MIN_RAW = 10;   // <  : capteur débranché (< 1 °C)
+
+// Verrouillage après un défaut DC : deuxième appui local dans ce délai
+const uint16_t DC_UNLOCK_CONFIRM_MS = 5000;
 
 // Couleurs Nextion (RGB565)
 const uint16_t COLOR_RED   = 63521;
@@ -114,14 +131,20 @@ uint16_t peakI[2]  = {0, 0};
 uint16_t peakW[2]  = {0, 0};
 uint8_t  Temp[2]   = {0, 0};
 uint8_t  clipLatch[2]  = {0, 0};   // écrêtage vu depuis le dernier état envoyé à l'ESP32
-uint8_t  faultLatch[2] = {0, 0};   // canal coupé par une protection (DC / alim)
+uint8_t  faultLatch[2] = {0, 0};   // canal coupé par une protection (DC / alim / temp.)
+uint8_t  heatMute = 0;             // bit ch : signal coupé (>= TEMP_MUTE)
+uint8_t  heatCut  = 0;             // bit ch : alim coupée (>= TEMP_CUT), rallumage auto
+uint8_t  tempSensorFault[2] = {0, 0};
+uint8_t  dcLock = 0;               // bit ch : verrouillé après un défaut DC (EEPROM)
+bool     watchdogReset = false;    // redémarrage provoqué par le chien de garde
 uint8_t  OverPwr[2]  = {0, 0};
 uint8_t  UnderPwr[2] = {0, 0};
 uint8_t  CPage = 0;               // page Nextion affichée
 
 unsigned long lastMsgMillis    = 0;
 unsigned long lastTempMillis   = 0;
-unsigned long lastDCMillis     = 0;
+unsigned long lastDCMillis     = 0;   // lecture DC (safetyTick)
+unsigned long lastDCDispMillis = 0;   // affichage / signalement DC (ProcessDC)
 unsigned long lastSignalMillis = 0;
 unsigned long lastClipMillis   = 0;
 unsigned long lastSupplyMillis = 0;
@@ -136,6 +159,7 @@ unsigned long lastSupplyOnMillis[2] = {0, 0};  // dernier instant où l'alim ét
 #include "VolumeTable.h"
 #include "RelayControl.h"
 #include "VolumeControl.h"
+#include "Safety.h"
 #include "initEEprom.h"
 #include "UpTime.h"
 #include "NextionObject.h"
@@ -155,15 +179,23 @@ unsigned long lastSupplyOnMillis[2] = {0, 0};  // dernier instant où l'alim ét
  *******************************************************/
 void setup()
 {
-  initSerialLink();   // liaison ESP32 (Serial3)
-
-  // Bus à 0, puis 0 chargé dans les latches 74HC373 et les DAC AD7545
+  // En tout premier : bus à 0, DAC à 0 puis relais au repos
+  // (latches 74HC373 et DAC AD7545 dans un état connu)
   initBus();
   initChipSelects();
+  checkWatchdogReset();
+
+  // Protection DC : entrées numériques (voir README : pull-down conseillé)
+  pinMode(ibuspins[0][IN_DC], INPUT);
+  pinMode(ibuspins[1][IN_DC], INPUT);
+
+  initSerialLink();   // liaison ESP32 (Serial3), facultative
 
   // TODO "fast ADC" : horloge ADC 16 MHz / 32 = 500 kHz au lieu de
-  // 125 kHz (prescaler 128 d'Arduino) -> analogRead() ~30 µs au lieu
-  // de ~112 µs. Les 10 bits restent exploitables jusqu'à ~1 MHz.
+  // 125 kHz (prescaler 128 d'Arduino) -> conversion ~30 µs au lieu de
+  // ~112 µs. Le temps d'échantillonnage étant 4 fois plus court, chaque
+  // mesure fait une conversion à blanc après le changement de voie
+  // (readInput(), Safety.h) : pas d'erreur avec une source résistive.
   ADCSRA = (ADCSRA & ~(_BV(ADPS2) | _BV(ADPS1) | _BV(ADPS0))) | _BV(ADPS2) | _BV(ADPS0);
 
   // Ventilateur en grande vitesse au démarrage
@@ -176,6 +208,7 @@ void setup()
   InitAmp(0);
   InitAmp(1);
   InitLcd();
+  watchdogStart();   // avant tout allumage d'un canal
   AutoStart();
   remoteReady = true;   // les commandes distantes sont acceptées
 }
@@ -185,9 +218,17 @@ void setup()
  *******************************************************/
 void loop()
 {
+  safetyTick();
   nexLoop(nex_listen_list);
   ProcessSerial();
   ProcessDatas();
+}
+
+// Attente d'une réponse de l'écran (librairie Nextion) : les
+// protections continuent de tourner, même si l'écran ne répond plus
+void nexIdle(void)
+{
+  safetyTick();
 }
 
 /*******************************************************

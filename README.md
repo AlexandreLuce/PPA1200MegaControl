@@ -11,28 +11,76 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
 
 ## Features
 
-- Per-channel power sequencing: supply relay, then output relay after 400 ms,
-  with the DAC at zero and the DC protection checked just before the output
-  relay closes. There is an 8 s minimum delay before a restart, and
-  auto-start is available.
+- Per-channel power sequencing, as on the original amp: supply relays
+  switched one after the other (400 ms apart, to spread the inrush current),
+  speakers connected **5 s later** through the output relay, only if the DC
+  protection is OK and the supply is up, then a volume fade-in. There is an
+  8 s minimum delay before a restart, and auto-start is available.
 - Volume through the two AD7545 DACs used as attenuators, with an 81-step
   table and a 2 ms/step ramp (no zipper noise). In bridge mode both DACs
   are loaded **at the same instant**.
-- Protections: instant cut on DC fault or supply failure (both channels in
-  bridge mode), clip limiter, power limiter (RMS and 1.5 × peak, up to
-  1200 W), and fan high speed with hysteresis. The DC input stays monitored
-  during relay delays and volume ramps.
+- Protections handled by the Mega alone (see [Safety](#safety)): DC fault
+  trip with lockout, supply failure, thermal protection, watchdog, clip
+  limiter and power limiter (RMS and 1.5 × peak, up to 1200 W).
 - Input/chassis ground lift, filter, bridge mode and volume sync, all stored
   in EEPROM. The filter is forced off in bridge mode, so both halves of the
   bridge stay identical, and comes back when you return to stereo.
 - Cumulative running time (controller on / amp on) recorded in a
   wear-levelled EEPROM ring.
-- **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)):
-  - web dashboard;
+- **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)); the
+  amp works the same without it:
+  - web dashboard in the Stage Accompany blue;
   - Home Assistant via MQTT auto-discovery;
   - WiFi setup page with network scan and fallback access point;
   - RGB status LED;
   - OTA update of the ESP32.
+
+## Safety
+
+All protections run on the Mega. They do not depend on the touchscreen or on
+the ESP32.
+
+| Protection | Behaviour |
+|------------|-----------|
+| DC fault | The DC inputs are read every 2 ms, including during relay delays, volume ramps and touchscreen waits. On a fault the DAC goes to zero and the output relay opens at once; the supply relay opens 100 ms later. In bridge mode both channels are cut. |
+| DC lockout | After a DC fault the channel is **locked**, and the lock is kept in EEPROM across power cuts. A locked channel cannot be started remotely or by auto-start. To re-arm it, press its power button twice within 5 s on the touchscreen, or use **Re-arm** on the web page / Home Assistant (`rs1` / `rs2`). |
+| Power-on check | Before the speakers are connected (5 s after the supply relay), the DC input and the supply voltage are checked; a failure aborts the power-on and the speakers never see it. |
+| Supply failure | A running channel whose supply drops is cut. |
+| Temperature | Fan high speed above the threshold (default 30 °C, settable from 20 to 65 °C). At **85 °C** the signal is muted (fade to zero); at **90 °C** the supply relay is opened. Below **80 °C** the volume is restored, or the channel restarts if it was cut by heat. A channel cannot be started at 80 °C or more. A disconnected sensor (reading below 1 °C) forces the fan to full speed and shows a message. These thresholds follow the PPA 1200 manual (§5.5). |
+| Watchdog | If the program stops running for 1 s, the watchdog interrupt sets the DAC to zero, releases all relays, then resets the Mega. After a watchdog reset, auto-start is suspended and the touchscreen shows `Watchdog Reset`. |
+| Boot state | The first thing `setup()` does is set the latch and DAC control lines to their idle level and clear every relay and both DACs. |
+| Switching | Ground lift and filter changes are made with the volume faded out; the filter change also opens the output relay. |
+| Bridge mode | Switching between stereo and bridge turns the amp off first (manual §4.10). From the web page or Home Assistant it is refused while the amp is on. |
+
+### Without the ESP32
+
+The ESP32 bridge is optional. The Mega does not wait for it:
+- serial output is non-blocking and no acknowledgement is expected;
+- RX3 has the internal pull-up enabled, so an unconnected input reads idle
+  instead of noise.
+
+The amp starts and runs from the touchscreen exactly the same with or without
+the bridge, and the bridge can be connected later. Connect or disconnect it
+with the amp off.
+
+### Hardware recommendations
+
+- **Control lines during reset.** For 1–2 s after power-up or a reset
+  (bootloader), the Mega pins are inputs. The shield only has 220 Ω series
+  resistors, so during that time the latch-enable and DAC chip-select lines
+  float. Recommended:
+  - 10 kΩ pull-down on the two 74HC373 LE lines (pins 51 / 53);
+  - 10 kΩ pull-up on the two AD7545 CS lines (pins 49 / 47).
+- **DC inputs (pins 50 / 52, 1 = OK).** A pull-down (10–47 kΩ) makes a
+  broken wire read as a fault instead of floating. Check that the DC
+  protection output can drive it.
+- **USB.** Opening the serial port resets the Mega (DTR auto-reset), which
+  releases every relay. Do not plug in USB while the amp is playing.
+- **Bootloader.** Use a current Mega 2560 bootloader. The very first 2010
+  bootloader loops on watchdog resets.
+- **ESP32 link.** Level-shift Mega TX3 (5 V) down to the ESP32 RX (see the
+  [bridge README](esp32_bridge/README.md)). A divider or shifter also keeps
+  the Mega from back-powering an unpowered ESP32 through its RX pin.
 
 ## Repository layout
 
@@ -93,6 +141,45 @@ Wiring (Mega side):
   - [X] Web interface and Home Assistant integration (ESP32 WiFi bridge)
 
 ## Changelog
+
+### v2.1.0
+
+**Safety (Mega firmware)**
+- Non-blocking protection loop (`safetyTick`, every 2 ms). It also runs
+  while waiting for the touchscreen: with no screen connected, each command
+  used to block for up to 100 ms with the DC input unwatched.
+- Speakers connected 5 s after power-on (the original amp's delay), with
+  the DC and supply checks done just before. Supply relays are staggered by
+  400 ms.
+- DC fault lockout stored in EEPROM, re-armed locally (double press) or
+  remotely (`rs1` / `rs2`).
+- Thermal protection: mute at 85 °C, supply relay off at 90 °C, resume and
+  automatic restart below 80 °C, disconnected-sensor detection.
+  The temperature is read every 2 s (it was every 30 s).
+- 1 s watchdog: outputs forced safe, then reset; auto-start suspended after a
+  watchdog reset.
+- Safe output state at boot; volume faded out while switching ground lift
+  and filter.
+- Remote bridge-mode change refused while the amp is on.
+- Analog inputs read twice after each channel change, so the fast ADC no
+  longer reads a value influenced by the previous channel.
+
+**ESP32 link and bridge**
+- The Mega runs normally without the ESP32 (RX3 pull-up, non-blocking
+  transmit).
+- New state keys:
+  - `out1/2`: speakers connected (`p1/2` is now 1 as soon as power-on starts);
+  - `lk1/2`: DC lockout;
+  - `oh1/2`: overheat;
+  - `wd`: watchdog reset.
+- New command `rs1/2`: re-arm.
+- A status line is sent at once on any power or protection change.
+- Web interface restyled in the Stage Accompany blue. It shows the 5 s
+  start phase, the DC lock with a **Re-arm** button, overheat and the
+  watchdog banner. A mode change is blocked while the amp is on.
+- Home Assistant: 8 new entities (lockout, overheat, speakers connected,
+  re-arm buttons, watchdog). The status LED also shows lockout, overheat and
+  watchdog resets as a fault.
 
 ### v2.0.0
 

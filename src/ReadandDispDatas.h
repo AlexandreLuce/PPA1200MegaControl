@@ -3,31 +3,29 @@
  *******************************************************/
 
 /**************************************
- * DC protection
+ * DC protection : la coupure est faite par safetyTick() (Safety.h).
+ * Ici : verrouillage (EEPROM), messages et voyant DC de l'écran.
+ * Voyant rouge : défaut présent, récent (2 s) ou canal verrouillé.
  **************************************/
 void ProcessDC()
 {
-  dc[0] = digitalRead(ibuspins[0][IN_DC]);
-  dc[1] = digitalRead(ibuspins[1][IN_DC]);
-
-  bool fault = false;
-  for (uint8_t ch = 0; ch < 2; ch++) {
-    if (dc[ch] == 0 && PowerState[ch] == 1) {
-      faultLatch[ch] = 1;
-      emergencyOff(ch);   // coupure immédiate (les 2 canaux en mode pont)
-      if (ch == 0) MSG("Ch1 DC Fail"); else MSG("Ch2 DC Fail");
-      fault = true;
+  safetyTick();
+  uint8_t rep = dcFaultReport;
+  if (rep) {
+    dcFaultReport = 0;
+    setDcLock(dcLock | rep);   // plus de rallumage à distance / auto
+    for (uint8_t ch = 0; ch < 2; ch++) {
+      if (rep & (1 << ch)) chMsg(ch, PSTR(" DC Fail"));
     }
+    lastDCFaultMillis = millis();
+    displayPower();
+    displayVolume();
   }
 
   if (CPage == PAGE_HOME || CPage == PAGE_HOME_BR) {
-    if (fault) {
-      dispColor(DC, disp.dcColor, COLOR_RED);
-      lastDCFaultMillis = millis();
-    }
-    else if (dc[0] == 1 && dc[1] == 1 && millis() - lastDCFaultMillis > disp_timer1_DC) {
-      dispColor(DC, disp.dcColor, COLOR_GREEN);
-    }
+    bool red = dcLock || dc[0] == 0 || dc[1] == 0 ||
+               millis() - lastDCFaultMillis <= disp_timer1_DC;
+    dispColor(DC, disp.dcColor, red ? COLOR_RED : COLOR_GREEN);
   }
 }
 
@@ -36,8 +34,8 @@ void ProcessDC()
  **************************************/
 void ProcessSignal()
 {
-  signl[0] = analogRead(ibuspins[0][IN_SIGNAL]);
-  signl[1] = analogRead(ibuspins[1][IN_SIGNAL]);
+  signl[0] = readInput(0, IN_SIGNAL);
+  signl[1] = readInput(1, IN_SIGNAL);
 
   if (CPage == PAGE_HOME) {
     dispValue(Signal1, disp.signal[0], signl[0] > 0);
@@ -53,24 +51,26 @@ void ProcessSignal()
  **************************************/
 void ProcessClip()
 {
-  clip[0] = analogRead(ibuspins[0][IN_CLIP]);
-  clip[1] = analogRead(ibuspins[1][IN_CLIP]);
+  clip[0] = readInput(0, IN_CLIP);
+  clip[1] = readInput(1, IN_CLIP);
   for (uint8_t ch = 0; ch < 2; ch++) {
     if (clip[ch] >= CLIP_THRESHOLD) clipLatch[ch] = 1;
   }
 
-  // Limiteur d'écrêtage
+  // Limiteur d'écrêtage. Le volume réduit devient aussi le volume
+  // demandé : sinon le limiteur de puissance le remonterait vers
+  // VolWanted et l'ampli recommencerait à écrêter (pompage).
   if (bridgeState) {
     if (ClipLState[0] == 1 && PowerState[0] == 1 && Volval[0] > 0 &&
         (clip[0] >= CLIP_THRESHOLD || clip[1] >= CLIP_THRESHOLD)) {
-      Volume(false, 0);   // les deux canaux en mode pont
+      if (Volume(false, 0)) VolWanted[0] = VolWanted[1] = Volval[0];   // les deux canaux en mode pont
       MSG("CLIP Vol Dw");
     }
   }
   else {
     for (uint8_t ch = 0; ch < 2; ch++) {
       if (ClipLState[ch] == 1 && PowerState[ch] == 1 && Volval[ch] > 0 && clip[ch] >= CLIP_THRESHOLD) {
-        Volume(false, ch);
+        if (Volume(false, ch) && VolWanted[ch] > Volval[ch]) VolWanted[ch] = Volval[ch];
         if (ch == 0) MSG("CLIP 1 Vol Dw"); else MSG("CLIP 2 Vol Dw");
       }
     }
@@ -109,14 +109,15 @@ void ProcessClip()
  **************************************/
 void ProcessSupply()
 {
-  supply[0] = analogRead(ibuspins[0][IN_SUPPLY]);
-  supply[1] = analogRead(ibuspins[1][IN_SUPPLY]);
+  supply[0] = readInput(0, IN_SUPPLY);
+  supply[1] = readInput(1, IN_SUPPLY);
 
   for (uint8_t ch = 0; ch < 2; ch++) {
     if (supply[ch] < SUPPLY_ON_THRESHOLD && PowerState[ch] == 1) {
-      faultLatch[ch] = 1;
-      emergencyOff(ch);
-      if (ch == 0) MSG("Ch1 Supply Fail"); else MSG("Ch2 Supply Fail");
+      tripChannels(tripMaskFor(ch));   // immédiat (les 2 canaux en mode pont)
+      chMsg(ch, PSTR(" Supply Fail"));
+      displayPower();
+      displayVolume();
     }
   }
   for (uint8_t ch = 0; ch < 2; ch++) {
@@ -166,12 +167,12 @@ bool overPower(uint8_t ch, uint16_t lim)
 void ProcessPwr()
 {
   for (uint8_t ch = 0; ch < 2; ch++) {
-    rmsV[ch]  = map(analogRead(ibuspins[ch][IN_RMS_V]), 0, 1023, 0, 1000);
-    rmsI[ch]  = map(analogRead(ibuspins[ch][IN_RMS_I]), 0, 1023, 0, 250);
+    rmsV[ch]  = map(readInput(ch, IN_RMS_V), 0, 1023, 0, 1000);
+    rmsI[ch]  = map(readInput(ch, IN_RMS_I), 0, 1023, 0, 250);
     rmsW[ch]  = (uint32_t)rmsI[ch] * rmsV[ch] / 100;
 
-    peakV[ch] = map(analogRead(ibuspins[ch][IN_PEAK_V]), 0, 1023, 0, 1000);
-    peakI[ch] = map(analogRead(ibuspins[ch][IN_PEAK_I]), 0, 1023, 0, 250);
+    peakV[ch] = map(readInput(ch, IN_PEAK_V), 0, 1023, 0, 1000);
+    peakI[ch] = map(readInput(ch, IN_PEAK_I), 0, 1023, 0, 250);
     peakW[ch] = (uint32_t)peakI[ch] * peakV[ch] / 100;
   }
 

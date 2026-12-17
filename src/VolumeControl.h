@@ -48,26 +48,63 @@ void writeVolume(uint8_t ch)
   writeVolumeMask(1 << ch);
 }
 
-// Amène progressivement les canaux de mask (bit0 = Ch1, bit1 = Ch2)
-// vers target, un pas de table à la fois (les 2 canaux en même temps).
-// Seule la descente est permise sur un canal éteint : si une protection
-// coupe un canal pendant une rampe montante, sa rampe s'arrête.
-void rampVolume(uint8_t mask, int16_t target)
+// Masque des canaux allumés (bit0 = Ch1, bit1 = Ch2)
+uint8_t poweredMask()
 {
+  return (PowerState[0] ? 1 : 0) | (PowerState[1] ? 2 : 0);
+}
+
+// Amène progressivement les canaux de mask (bit0 = Ch1, bit1 = Ch2)
+// vers leur cible t1 / t2, un pas de table à la fois (les 2 canaux
+// en même temps). Seule la descente est permise sur un canal éteint :
+// si une protection coupe un canal pendant une rampe montante, sa
+// rampe s'arrête.
+void rampVolume2(uint8_t mask, int16_t t1, int16_t t2)
+{
+  const int16_t target[2] = {t1, t2};
   for (;;) {
     uint8_t changed = 0;
     bool moving = false;
     for (uint8_t ch = 0; ch < 2; ch++) {
-      if ((mask & (1 << ch)) && Volval[ch] != target && (PowerState[ch] || target < Volval[ch])) {
-        Volval[ch] += (target > Volval[ch]) ? 1 : -1;
+      int16_t t = target[ch];
+      if ((mask & (1 << ch)) && Volval[ch] != t && (PowerState[ch] || t < Volval[ch])) {
+        Volval[ch] += (t > Volval[ch]) ? 1 : -1;
         changed |= 1 << ch;
-        if (Volval[ch] != target) moving = true;
+        if (Volval[ch] != t) moving = true;
       }
     }
     if (changed) writeVolumeMask(changed);
     if (!moving) break;
     guardDelay(VOL_RAMP_MS);   // protection DC lue entre deux pas
   }
+}
+
+void rampVolume(uint8_t mask, int16_t target)
+{
+  rampVolume2(mask, target, target);
+}
+
+/*******************************************************
+ * Son coupé le temps d'une commutation (relais de masse, filtre) :
+ * fondu jusqu'à 0, commutation, puis retour au volume d'avant.
+ * En mode pont, les deux moitiés sont toujours traitées ensemble.
+ *******************************************************/
+int16_t muteSaved[2] = {0, 0};
+
+uint8_t muteBegin(uint8_t mask)
+{
+  if (bridgeState && mask) mask = 3;
+  mask &= poweredMask();
+  for (uint8_t ch = 0; ch < 2; ch++) muteSaved[ch] = Volval[ch];
+  if (mask) rampVolume(mask, 0);
+  return mask;
+}
+
+void muteEnd(uint8_t mask)
+{
+  // canal coupé entre-temps par une protection : rampVolume2() ne
+  // remonte pas un canal éteint
+  if (mask) rampVolume2(mask, muteSaved[0], muteSaved[1]);
 }
 
 // Volume maximum autorisé pour un canal
@@ -80,29 +117,33 @@ int16_t maxVolume(uint8_t ch)
 
 // Fixe le volume d'un canal (borné, avec rampe). En mode pont,
 // les deux canaux reçoivent toujours la même valeur.
-// Canal éteint : refusé, le DAC reste à 0 (sinon le relais de sortie
-// se fermerait au prochain allumage sur un volume réglé à l'aveugle).
+// Canal éteint (ou en cours d'allumage) : refusé, le DAC reste à 0
+// (sinon le relais de sortie se fermerait au prochain allumage sur un
+// volume réglé à l'aveugle).
+// Signal coupé par la protection thermique : refusé aussi, le volume
+// demandé (VolWanted) sera rétabli au refroidissement.
 bool setVolumeLevel(uint8_t ch, int16_t v)
 {
-  if (!PowerState[ch]) return false;
+  uint8_t m = bridgeState ? 3 : (1 << ch);
+  if (!PowerState[ch] || (heatMute & m)) return false;
   int16_t vmax = maxVolume(ch);
   if (v > vmax) v = vmax;
   if (v < 0) v = 0;
-  rampVolume(bridgeState ? 3 : (1 << ch), v);
+  rampVolume(m, v);
   return true;
 }
 
 // Monte / baisse le volume d'un pas (VolumeStep)
-void Volume(bool up, uint8_t ch)
+bool Volume(bool up, uint8_t ch)
 {
   int16_t step = VolumeStep[ch];
-  setVolumeLevel(ch, up ? Volval[ch] + step : Volval[ch] - step);
+  return setVolumeLevel(ch, up ? Volval[ch] + step : Volval[ch] - step);
 }
 
 // Action utilisateur : mémorise aussi le volume voulu (limiteur de puissance)
 void userVolume(bool up, uint8_t ch)
 {
-  Volume(up, ch);
+  if (!Volume(up, ch)) return;
   VolWanted[ch] = Volval[ch];
   if (bridgeState) VolWanted[ch ? 0 : 1] = Volval[ch];
 }

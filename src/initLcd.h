@@ -8,7 +8,7 @@ void InitLcd()
   nexInit();
   attachNextion();
   invalidateDisplay();
-  delay(1000);
+  guardDelay(1000);
 
   // Page 0 (Init) : valeurs mémorisées, reprises par les pages de réglage
   ImVol1.setValue(MaxVol[0]);
@@ -35,12 +35,13 @@ void InitLcd()
   iPwL2State.setValue(PwLimitState[1]);
 
   setPage(PAGE_INIT_OK);
-  delay(500);
+  guardDelay(500);
   ProcessDC();
   ProcessSignal();
   ProcessClip();
   ProcessPwr();
   ProcessSupply();
+  ProcessTemp();
   setPage(homePage());
 }
 
@@ -50,8 +51,8 @@ void InitLcd()
  *******************************************************/
 void waitmsg()
 {
-  supply[0] = analogRead(ibuspins[0][IN_SUPPLY]);
-  supply[1] = analogRead(ibuspins[1][IN_SUPPLY]);
+  supply[0] = readInput(0, IN_SUPPLY);
+  supply[1] = readInput(1, IN_SUPPLY);
   if (supply[0] > SUPPLY_DISCHARGED || supply[1] > SUPPLY_DISCHARGED) {
     char buf[20];
     for (uint8_t s = 60; s > 0; s--) {
