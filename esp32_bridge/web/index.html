@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#051720">
+<title>PPA1200 · Stage Control</title>
+<style>
+:root{
+  /* Bleu Stage Accompany (face avant PPA1200) */
+  --bg:#051720;--txt:#e6f1f6;--mut:#b3cfdc;--faint:#86aec1;
+  --face:linear-gradient(180deg,#23739b 0%,#1c6185 52%,#16506d 100%);
+  --face-edge:#0a3044;--face-deep:#0b2f41;--line:rgba(0,0,0,.28);--hl:rgba(255,255,255,.12);
+  --ink:#03111a;--ink-edge:#072433;--ink-mut:#86a8b8;
+  --acc:#5ccaf6;--acc-dim:#3a85a8;--blue:var(--acc);
+  --green:#36f58a;--red:#ff4545;--yellow:#ffd23f;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--txt);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 520px at 50% -220px,#14506d 0%,transparent 72%),var(--bg);
+  padding:0 0 calc(32px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+
+/* ---------- En-tête ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:14px}
+.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa}
+.logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
+.sub{font:600 10px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--ink-mut)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:14px;
+  background:#0a2533;border:1px solid #14455c;font:600 11px/1 var(--sans);letter-spacing:.08em;color:var(--ink-mut)}
+.pill i{width:7px;height:7px;border-radius:50%;background:#2a4553}
+.pill.ok i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.pill.warn i{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+.pill.bad i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.pill.ok,.pill.warn,.pill.bad{color:var(--txt)}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars span{width:3px;background:#2a4553;border-radius:1px}
+.bars span:nth-child(1){height:4px}.bars span:nth-child(2){height:7px}.bars span:nth-child(3){height:10px}.bars span:nth-child(4){height:12px}
+.bars span.on{background:var(--txt)}
+
+/* ---------- Panneau (face avant bleue brossée) ---------- */
+.panel{position:relative;border-radius:16px;border:1px solid var(--face-edge);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 4px),var(--face);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.55)}
+.screw{position:absolute;top:12px;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#d3dce1,#5d6a72 70%);box-shadow:0 1px 0 rgba(255,255,255,.15),inset 0 0 0 1px rgba(0,0,0,.45)}
+.screw::after{content:"";position:absolute;left:2px;right:2px;top:5px;height:1px;background:#2a343a;transform:rotate(var(--r,35deg))}
+.screw.l{left:12px}.screw.r{right:12px;--r:-20deg}
+/* fenêtre d'affichage encastrée */
+.inset{background:var(--ink);border:1px solid var(--ink-edge);box-shadow:inset 0 2px 8px rgba(0,0,0,.8),0 1px 0 var(--hl)}
+
+/* ---------- Afficheur messages ---------- */
+.display{display:flex;align-items:center;gap:14px;padding:12px 18px;margin-bottom:14px}
+.vfdline{flex:1;min-width:0;display:flex;align-items:center;gap:14px;height:40px;padding:0 16px;border-radius:9px}
+.vfdline small{font:600 9px/1 var(--sans);letter-spacing:.2em;color:var(--acc-dim)}
+#msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 16px/1 var(--mono);letter-spacing:.08em;
+  color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.6)}
+#msg.flash{animation:flash .6s}
+@keyframes flash{from{color:#fff;text-shadow:0 0 14px #bfeaff}}
+.lamps{display:flex;gap:16px}
+.lamp{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.lamp i{width:8px;height:8px;border-radius:50%;background:#0b2a39;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.lamp.on{color:#fff}
+.lamp.on i{background:var(--c,var(--acc));box-shadow:0 0 8px var(--c,var(--acc))}
+
+/* ---------- Bandeau d'état ---------- */
+.banner{display:none;align-items:center;gap:10px;margin-bottom:14px;padding:11px 16px;border-radius:10px;
+  background:rgba(255,210,63,.09);border:1px solid rgba(255,210,63,.4);color:#ffe49a;font-weight:600}
+.banner.show{display:flex}
+.banner.bad{background:rgba(255,69,69,.1);border-color:rgba(255,69,69,.45);color:#ffc2c2}
+.banner i{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+/* ---------- Modules de canal ---------- */
+.channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.channels.bridge{grid-template-columns:minmax(0,620px);justify-content:center}
+.module{padding:18px 20px 20px;transition:opacity .3s;animation:appear .45s ease both}
+@keyframes appear{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.bridge .module .mod-head{border-bottom-color:rgba(92,202,246,.5)}
+.bridge .mod-title h2{text-shadow:0 0 14px rgba(92,202,246,.7)}
+.sgroup .hint{margin:-2px 0 6px;font-size:12px;color:var(--mut)}
+.mod-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 14px;margin-bottom:16px;
+  border-bottom:1px solid var(--line);box-shadow:0 1px 0 var(--hl)}
+.mod-title{display:flex;align-items:baseline;gap:10px}
+.mod-title h2{margin:0;font:300 22px/1 var(--sans);letter-spacing:.18em;color:#f4f9fb;white-space:nowrap}
+.mod-title h2 b{font-weight:700}
+.mod-title span{font:600 9px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--mut)}
+.leds{display:flex;gap:14px}
+.led{display:inline-flex;align-items:center;gap:6px;font:700 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.led i{width:9px;height:9px;border-radius:50%;background:#0b2a39;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.led.on{color:#fff}
+.led.on i{background:var(--c);box-shadow:0 0 9px var(--c),0 0 2px var(--c)}
+.led.sig{--c:var(--green)}.led.clip{--c:var(--red)}.led.prot{--c:var(--red)}
+.led.prot.on i{animation:blink .5s infinite}
+
+/* alertes de protection dans le module */
+.alert{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;padding:8px 10px 8px 12px;border-radius:9px;font-weight:600;font-size:13px;
+  background:rgba(120,10,10,.45);border:1px solid rgba(255,69,69,.6);color:#ffd6d6}
+.alert i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1s infinite}
+.alert span{flex:1;min-width:0}
+.alert button{flex:none;height:30px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.4);cursor:pointer;
+  background:linear-gradient(180deg,#d33a3a,#9c2222);color:#fff;font-weight:700;letter-spacing:.06em}
+.alert button:active{transform:translateY(1px)}
+.alert.heat{background:rgba(110,80,0,.45);border-color:rgba(255,210,63,.6);color:#ffefb5}
+.alert.heat i{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+
+.mod-main{display:flex;align-items:center;justify-content:space-around;gap:16px;margin-bottom:18px}
+.vol{display:flex;flex-direction:column;align-items:center;gap:12px}
+.knob{position:relative;width:190px;height:190px;touch-action:none;cursor:grab;border-radius:50%;outline:none}
+.knob:active{cursor:grabbing}
+.knob:focus-visible{box-shadow:0 0 0 2px rgba(92,202,246,.85)}
+.knob svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.knob .track{fill:none;stroke:var(--ink);stroke-width:11;stroke-linecap:round}
+.knob .level{fill:none;stroke:var(--acc);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(92,202,246,.8));transition:stroke-dasharray .12s}
+.knob .tick{stroke:rgba(255,255,255,.32);stroke-width:2;stroke-linecap:round}
+.knob .tick.big{stroke:rgba(255,255,255,.82)}
+.knob .maxmark{stroke:var(--red);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--red))}
+.cap{position:absolute;inset:34px;border-radius:50%;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.2),transparent 58%),repeating-conic-gradient(#2a3b46 0 3deg,#17242d 3deg 6deg);
+  box-shadow:0 10px 20px rgba(0,0,0,.6),0 0 0 7px var(--face-deep),0 0 0 8px rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07)}
+.cap::after{content:"";position:absolute;inset:15px;border-radius:50%;background:radial-gradient(circle at 50% 25%,#465a66,#17242d 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.5)}
+.pointer{position:absolute;left:50%;top:5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;z-index:1;
+  background:var(--acc);box-shadow:0 0 8px var(--acc);transform-origin:50% 56px;transition:transform .12s}
+.vol-ctl{display:flex;align-items:center;gap:10px}
+.stp{width:38px;height:38px;border-radius:50%;border:1px solid var(--face-edge);cursor:pointer;font:400 22px/1 var(--sans);color:var(--txt);
+  background:radial-gradient(circle at 50% 30%,#2e4654,#122029 75%);box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+.stp:active{transform:translateY(1px);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.vfd{min-width:96px;height:38px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px}
+.vfd small{font:600 9px/1 var(--sans);letter-spacing:.18em;color:var(--acc-dim)}
+.vfd b{font:500 22px/1 var(--mono);color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.6);min-width:2ch;text-align:right}
+
+.pwr{display:flex;flex-direction:column;align-items:center;gap:12px}
+.power{width:84px;height:84px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#7d96a3;
+  background:radial-gradient(circle at 50% 28%,#3a5361,#122029 72%);transition:color .25s,box-shadow .25s;
+  box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(255,255,255,.2),0 10px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+.power svg{width:32px;height:32px}
+.power:active{transform:translateY(1px)}
+.power.on{color:var(--green);box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(54,245,138,.8),0 0 26px rgba(54,245,138,.45),0 10px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+.power.on svg{filter:drop-shadow(0 0 6px rgba(54,245,138,.9))}
+.power.wait{color:var(--yellow);animation:wait 1s infinite}
+.power.wait svg{filter:drop-shadow(0 0 6px rgba(255,210,63,.8))}
+.power.lock{color:var(--red)}
+@keyframes wait{50%{box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(255,210,63,.85),0 0 22px rgba(255,210,63,.4),0 10px 20px rgba(0,0,0,.55)}}
+.pwr-lbl{font:700 10px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--mut)}
+
+.meters{display:grid;gap:10px;margin-bottom:16px;padding:14px 14px 10px;border-radius:10px}
+.meter{display:grid;grid-template-columns:42px 1fr 70px;align-items:center;gap:10px}
+.meter>small{font:700 9px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-mut)}
+.bar{position:relative;height:12px;border-radius:2px;overflow:hidden;background:linear-gradient(90deg,#1fd16f 0%,#8fe22d 55%,#ffcf33 76%,#ff4b3a 100%)}
+.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,var(--ink) 5px 7px);z-index:2}
+.bar .mask{position:absolute;top:0;bottom:0;right:0;width:100%;background:rgba(3,17,26,.9);transition:width .3s linear}
+.bar .lim{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff;z-index:3;display:none}
+.m-val{font:500 15px/1 var(--mono);text-align:right;color:var(--acc);text-shadow:0 0 6px rgba(92,202,246,.45)}
+.m-val em{font-style:normal;font-size:10px;color:var(--acc-dim);margin-left:3px}
+.scale{display:grid;grid-template-columns:42px 1fr 70px;gap:10px}
+.scale div{position:relative;height:12px;font:500 9px/12px var(--mono);color:#557a8c}
+.scale span{position:absolute;transform:translateX(-50%)}
+
+.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ro{padding:9px 12px;border-radius:9px}
+.ro small{display:block;margin-bottom:7px;font:700 9px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-mut)}
+.ro b{font:500 18px/1 var(--mono);color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.4);white-space:nowrap}
+.ro b em{font-style:normal;font-size:11px;color:var(--acc-dim);margin-left:3px}
+.ro.hot b{color:var(--red);text-shadow:0 0 8px rgba(255,69,69,.5)}
+.ro.off b{color:#3d5e6e;text-shadow:none}
+
+.module.locked .knob,.module.locked button{pointer-events:none}
+.module.locked{opacity:.45}
+/* enceintes non connectées : volume inactif (le DAC reste à 0, l'ampli refuse) */
+.module.standby .knob,.module.standby .stp{pointer-events:none;opacity:.4}
+
+/* ---------- Réglages ---------- */
+.settings{margin-top:16px;padding:6px 20px 20px}
+.settings>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;
+  font:600 12px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--mut)}
+.settings>summary::-webkit-details-marker{display:none}
+.settings>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s}
+.settings[open]>summary::after{transform:rotate(-135deg)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:6px}
+.sgroup{padding:14px 16px;border-radius:12px;background:rgba(3,17,26,.32);border:1px solid rgba(0,0,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.sgroup h3{margin:0 0 6px;font:700 10px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#bfe8fb}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0}
+.row label{color:var(--txt)}
+.tog{position:relative;width:46px;height:26px;flex:none;border-radius:13px;border:1px solid var(--face-edge);background:var(--ink);cursor:pointer;transition:background .2s,border-color .2s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 50% 30%,#8aa3b0,#3b5260);transition:transform .2s,background .2s}
+.tog[aria-checked=true]{background:rgba(92,202,246,.3);border-color:var(--acc)}
+.tog[aria-checked=true]::after{transform:translateX(20px);background:radial-gradient(circle at 50% 30%,#e3f6ff,var(--acc));box-shadow:0 0 8px rgba(92,202,246,.7)}
+.tog:disabled{opacity:.45;cursor:default}
+.num{display:flex;align-items:center;gap:6px}
+.num button{width:30px;height:30px;border-radius:8px;border:1px solid var(--face-edge);background:#122029;cursor:pointer;font-size:16px}
+.num input{width:66px;height:30px;border-radius:8px;border:1px solid var(--face-edge);background:var(--ink);color:var(--acc);text-align:center;font:500 15px var(--mono)}
+.num input:focus{outline:none;border-color:var(--acc)}
+.num em{font-style:normal;font-size:11px;color:var(--mut);min-width:18px}
+.pend{opacity:.55}
+.save{display:flex;justify-content:flex-end;margin-top:16px}
+.btn{height:40px;padding:0 20px;border-radius:10px;border:1px solid #7fd6fa;cursor:pointer;
+  background:linear-gradient(180deg,#3596c6,#1f6f95);color:#fff;font-weight:600;letter-spacing:.06em;
+  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active{transform:translateY(1px)}
+
+/* ---------- Pied de page ---------- */
+footer{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:center;font:500 11px/1.6 var(--sans);letter-spacing:.06em;color:var(--ink-mut)}
+footer b{color:#d3e6ef;font-weight:600}
+footer a{color:var(--acc);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+/* ---------- Notifications ---------- */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:9;max-width:min(92vw,460px);padding:12px 18px;border-radius:12px;
+  background:#0b2734;border:1px solid #17506b;box-shadow:0 12px 30px rgba(0,0,0,.6);transform:translate(-50%,160%);visibility:hidden;transition:transform .3s,visibility 0s .3s;font-weight:500}
+#toast.show{transform:translate(-50%,0);visibility:visible;transition:transform .3s}
+#toast.err{border-color:rgba(255,69,69,.6)}
+#toast.ok{border-color:rgba(54,245,138,.5)}
+#toast small{display:block;color:var(--mut);font-weight:400;margin-top:2px}
+
+@media (max-width:760px){
+  .channels{grid-template-columns:minmax(0,1fr)}
+  .lamps{display:none}
+  .knob{width:170px;height:170px}
+  .cap{inset:30px}
+  .pointer{transform-origin:50% 50px}
+  .power{width:74px;height:74px}
+}
+@media (max-width:420px){
+  .wrap{padding:0 10px}
+  .module{padding:16px 12px 16px}
+  .mod-head{padding:0 18px 12px}
+  .leds{gap:9px}
+  .led{letter-spacing:.1em}
+  .mod-title span{display:none}
+  .mod-main{gap:6px}
+  .knob{width:150px;height:150px}
+  .cap{inset:26px}
+  .pointer{transform-origin:50% 44px;height:16px}
+  .ro{padding:8px}
+  .ro b{font-size:15px}
+  .alert{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="logo">PPA<b>1200</b></span><span class="sub">Stage Control</span></div>
+    <div class="pills">
+      <span class="pill" id="pMode">—</span>
+      <span class="pill" id="pLink"><i></i>Ampli</span>
+      <span class="pill" id="pMqtt"><i></i>MQTT</span>
+      <span class="pill" id="pWifi"><span class="bars"><span></span><span></span><span></span><span></span></span><span id="rssi">WiFi</span></span>
+    </div>
+  </header>
+
+  <div class="panel display">
+    <div class="vfdline inset"><small>MSG</small><span id="msg">—</span></div>
+    <div class="lamps">
+      <span class="lamp" data-k="br"><i></i>Bridge</span>
+      <span class="lamp" data-k="vs"><i></i>Sync</span>
+      <span class="lamp" data-k="fan"><i></i>Fan</span>
+      <span class="lamp" data-k="cf"><i></i>C-Lift</span>
+    </div>
+  </div>
+
+  <div class="banner" id="banner"><i></i><span id="bannerTxt"></span></div>
+
+  <main class="channels" id="channels"></main>
+
+  <details class="panel settings" id="settings">
+    <summary>Réglages</summary>
+    <div class="sgrid" id="sgrid"></div>
+    <div class="save"><button class="btn" id="saveBtn" type="button">Enregistrer dans l'EEPROM</button></div>
+  </details>
+
+  <footer id="foot">
+    <span>Ampli <b id="fMega">—</b></span>
+    <span>Passerelle <b id="fEsp">—</b></span>
+    <span>Session <b id="fUp">—</b></span>
+    <span>Sous tension <b id="fTup">—</b></span>
+    <span>Ampli allumé <b id="fTon">—</b></span>
+    <span><b id="fIp">—</b></span>
+    <a href="/wifi">Réseau &amp; MQTT</a>
+    <a href="/update">Mise à jour ESP32</a>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const VMAX = 80, CH_W = 1200;
+
+let S = {}, D = null, META = [], NAMES = {}, bridgeMode = null, lastAck = null, fast = 0, timer = 0;
+const pending = {};          // clé -> {v, t} : valeur envoyée, pas encore confirmée
+
+/* ---------- Valeurs ---------- */
+function val(k) { return k in pending ? pending[k].v : S[k]; }
+function num(v, d = 0) { return typeof v === "number" ? v : d; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function dur(min) {
+  if (typeof min !== "number") return "—";
+  const h = Math.floor(min / 60);
+  return h ? h.toLocaleString("fr-FR") + " h" + (h < 100 ? " " + String(min % 60).padStart(2, "0") : "") : (min % 60) + " min";
+}
+function fw(v) { return typeof v === "number" ? Math.floor(v / 10000) + "." + Math.floor(v / 100) % 100 + "." + v % 100 : "—"; }
+
+/* ---------- Commandes ---------- */
+async function cmd(k, v) {
+  pending[k] = {v, t: Date.now()};
+  renderAll();
+  try {
+    const r = await fetch("/api/cmd", {
+      method: "POST",
+      headers: {"X-PPA": "1", "Content-Type": "application/x-www-form-urlencoded"},
+      body: "k=" + encodeURIComponent(k) + "&v=" + encodeURIComponent(v)
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      delete pending[k];
+      toast(j.err || "Commande refusée", NAMES[k] || k, "err");
+      renderAll();
+    }
+  } catch (e) {
+    delete pending[k];
+    toast("Passerelle injoignable", "", "err");
+    renderAll();
+  }
+  fast = 4;
+  poll();
+}
+
+// Envoi limité (bouton de volume que l'on tourne) : 1 commande / 150 ms
+const thr = {};
+function cmdSoon(k, v) {
+  pending[k] = {v, t: Date.now()};
+  renderAll();
+  const o = thr[k] || (thr[k] = {timer: 0, v: null, sent: null});
+  o.v = v;
+  if (o.timer) return;
+  const flush = () => {
+    if (o.v !== o.sent) { o.sent = o.v; cmd(k, o.v); }
+    o.timer = setTimeout(() => { o.timer = 0; if (o.v !== o.sent) flush(); }, 150);
+  };
+  flush();
+}
+
+/* ---------- Modules ---------- */
+const ARC_R = 84, ARC0 = -135, ARC1 = 135;
+function pt(r, a) { const t = a * Math.PI / 180; return [100 + r * Math.sin(t), 100 - r * Math.cos(t)]; }
+function arcPath(r) { const [x0, y0] = pt(r, ARC0), [x1, y1] = pt(r, ARC1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+function ang(v) { return ARC0 + (v / VMAX) * (ARC1 - ARC0); }
+function ticks() {
+  let s = "";
+  for (let i = 0; i <= VMAX; i += 5) {
+    const a = ang(i), big = i % 20 === 0, [x0, y0] = pt(big ? 93 : 94, a), [x1, y1] = pt(99, a);
+    s += `<line class="tick${big ? " big" : ""}" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>`;
+  }
+  return s;
+}
+const ARC = arcPath(ARC_R), TICKS = ticks();
+const PWR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>';
+// Echelle des barres en racine carrée (proportionnelle à la tension) : les faibles puissances restent visibles
+const SCALE_MARKS = [10, 100, 300, 600, 1200];
+function pos(w, max) { return Math.min(1, Math.sqrt(Math.max(0, w) / max)); }
+
+function meter(label, cls, max) {
+  const marks = SCALE_MARKS.map(m => m * max / CH_W).map(m => `<span style="left:${(pos(m, max) * 100).toFixed(1)}%">${m >= 1000 ? m / 1000 + "k" : m}</span>`).join("");
+  return `<div class="meter ${cls}"><small>${label}</small><div class="bar"><i class="mask"></i><i class="lim"></i></div><span class="m-val">— <em>W</em></span></div>
+    <div class="scale"><div></div><div>${marks}</div><div></div></div>`;
+}
+
+function moduleHTML(m) {
+  return `<section class="panel module" id="m${m.id}">
+  <span class="screw l"></span><span class="screw r"></span>
+  <header class="mod-head">
+    <div class="mod-title"><h2>${m.title}</h2><span>${m.sub}</span></div>
+    <div class="leds"><span class="led sig"><i></i>Signal</span><span class="led clip"><i></i>Clip</span><span class="led prot"><i></i>Protect</span></div>
+  </header>
+  <div class="alert lockA" hidden><i></i><span>Défaut DC : ${m.bridge ? "pont verrouillé" : "canal verrouillé"}. Vérifier l'ampli et les enceintes avant de réarmer.</span><button class="rearm" type="button">Réarmer</button></div>
+  <div class="alert heat heatA" hidden><i></i><span>Surchauffe : protection thermique active (signal ou alimentation coupé).</span></div>
+  <div class="mod-main">
+    <div class="vol">
+      <div class="knob" role="slider" tabindex="0" aria-label="Volume ${m.label}" aria-valuemin="0" aria-valuemax="${VMAX}">
+        <svg viewBox="0 0 200 200" aria-hidden="true">${TICKS}<path class="track" d="${ARC}" pathLength="100"/><path class="level" d="${ARC}" pathLength="100" stroke-dasharray="0 100"/><line class="maxmark" x1="100" y1="6" x2="100" y2="22"/></svg>
+        <div class="cap"><i class="pointer"></i></div>
+      </div>
+      <div class="vol-ctl">
+        <button class="stp" type="button" data-d="-1" aria-label="Baisser le volume ${m.label}">−</button>
+        <div class="vfd inset"><small>VOL</small><b class="vv">--</b></div>
+        <button class="stp" type="button" data-d="1" aria-label="Monter le volume ${m.label}">+</button>
+      </div>
+    </div>
+    <div class="pwr"><button class="power" type="button" aria-pressed="false" aria-label="Marche / arrêt ${m.label}">${PWR_ICON}</button><span class="pwr-lbl">Power</span></div>
+  </div>
+  <div class="meters inset">${meter("RMS", "rms", m.wmax)}${meter("Crête", "peak", m.wmax * 1.5)}</div>
+  <div class="readouts">
+    <div class="ro inset t"><small>Temp.</small><b>—</b></div>
+    <div class="ro inset sp"><small>Alim.</small><b>—</b></div>
+    <div class="ro inset pl"><small>Limiteur</small><b>—</b></div>
+  </div>
+</section>`;
+}
+
+function modules() {
+  return bridgeMode
+    ? [{id: "b", ch: "1", title: "BRIDGE", sub: "CH 1 + CH 2", label: "pont", bridge: true, wmax: CH_W * 2}]
+    : [1, 2].map(c => ({id: c, ch: String(c), title: `CH <b>${c}</b>`, sub: c === 1 ? "Gauche" : "Droite", label: "canal " + c, wmax: CH_W}));
+}
+
+function buildModules() {
+  const box = $("#channels");
+  box.className = "channels" + (bridgeMode ? " bridge" : "");
+  const ms = modules();
+  box.innerHTML = ms.map(moduleHTML).join("");
+  ms.forEach(m => wireModule(m));
+}
+
+// clé d'un canal ou, en pont, de l'un des deux
+const anyCh = (m, k) => m.bridge ? S[k + "1"] === 1 || S[k + "2"] === 1 : S[k + m.ch] === 1;
+const lockedOf = m => anyCh(m, "lk");
+// enceintes connectées (ancien firmware sans clé "out" : état de marche)
+const spkOn = ch => typeof S["out" + ch] === "number" ? S["out" + ch] === 1 : S["p" + ch] === 1;
+
+function maxVol(m) { return m.bridge ? Math.min(num(S.mx1, VMAX), num(S.mx2, VMAX)) : num(S["mx" + m.ch], VMAX); }
+
+function wireModule(m) {
+  const el = $("#m" + m.id), knob = $(".knob", el), kv = "v" + m.ch;
+  const clamp = v => Math.max(0, Math.min(maxVol(m), v));
+  const vol = v => { if (!el.classList.contains("standby")) cmdSoon(kv, v); };   // canal éteint : rien
+  $(".power", el).onclick = () => {
+    const on = !!val("p" + m.ch);
+    if (!on && lockedOf(m)) { toast("Allumage impossible : protection DC verrouillée", "Vérifier l'ampli et les enceintes, puis appuyer sur « Réarmer ».", "err"); return; }
+    cmd("p" + m.ch, on ? 0 : 1);
+  };
+  $(".rearm", el).onclick = () => {
+    if (confirm("Réarmer la protection DC ?\nÀ faire seulement après avoir vérifié l'ampli et les enceintes.")) cmd("rs" + m.ch, 1);
+  };
+  $$(".stp", el).forEach(b => b.onclick = () => {
+    const step = num(S["st" + m.ch], 1) * +b.dataset.d;
+    vol(clamp(num(val(kv)) + step));
+  });
+  const fromPointer = e => {
+    const r = knob.getBoundingClientRect();
+    const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
+    return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
+  };
+  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); vol(fromPointer(e)); };
+  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val(kv)) vol(v); } };
+  knob.onwheel = e => { e.preventDefault(); vol(clamp(num(val(kv)) + (e.deltaY < 0 ? 1 : -1))); };
+  knob.onkeydown = e => {
+    const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
+    if (d) { e.preventDefault(); vol(clamp(num(val(kv)) + d)); }
+  };
+}
+
+function setMeter(el, w, max, lim) {
+  const p = pos(w, max);
+  $(".mask", el).style.width = ((1 - p) * 100).toFixed(1) + "%";
+  el.querySelector(".m-val").innerHTML = (typeof w === "number" ? w : "—") + " <em>W</em>";
+  const l = $(".lim", el);
+  if (lim) { l.style.display = "block"; l.style.left = (pos(lim, max) * 100).toFixed(1) + "%"; }
+  else l.style.display = "none";
+}
+
+function updModule(m) {
+  const el = $("#m" + m.id);
+  if (!el) return;
+  const c = m.ch, both = (k, f) => m.bridge ? f(S[k + "1"], S[k + "2"]) : S[k + c];
+  const ready = D && D.ready;
+  el.classList.toggle("locked", !ready);
+
+  const on = !!val("p" + c), spk = spkOn(c), lk = lockedOf(m), oh = anyCh(m, "oh");
+  const starting = S["p" + c] === 1 && !spk;           // alim allumée, enceintes dans 5 s
+  el.classList.toggle("standby", !spk);                // état réel (pas l'affichage optimiste)
+  $(".knob", el).setAttribute("aria-disabled", !spk);
+  const pw = $(".power", el);
+  pw.classList.toggle("on", on && !starting);
+  pw.classList.toggle("wait", ("p" + c) in pending || (on && starting));
+  pw.classList.toggle("lock", lk && !on);
+  pw.setAttribute("aria-pressed", on);
+  $(".pwr-lbl", el).textContent = on && starting ? "Démarrage" : lk && !on ? "Verrouillé" : "Power";
+  $(".lockA", el).hidden = !lk;
+  $(".heatA", el).hidden = !oh;
+
+  const v = num(val("v" + c)), mx = maxVol(m);
+  $(".level", el).setAttribute("stroke-dasharray", `${(v / VMAX * 100).toFixed(2)} 100`);
+  $(".level", el).style.opacity = v > 0 ? 1 : 0;
+  $(".pointer", el).style.transform = `rotate(${ang(v)}deg)`;
+  $(".maxmark", el).setAttribute("transform", `rotate(${ang(mx)} 100 100)`);
+  $(".maxmark", el).style.display = mx < VMAX ? "" : "none";
+  $(".vv", el).textContent = typeof S["v" + c] === "number" ? v : "--";
+  $(".knob", el).setAttribute("aria-valuenow", v);
+
+  const prot = ch => S["flt" + ch] === 1 || S["lk" + ch] === 1 || S["oh" + ch] === 1 || (S["dc" + ch] === 0 && S["p" + ch] === 1);
+  $(".led.sig", el).classList.toggle("on", !!both("sg", (a, b) => a || b));
+  $(".led.clip", el).classList.toggle("on", !!both("cl", (a, b) => a || b));
+  $(".led.prot", el).classList.toggle("on", m.bridge ? prot(1) || prot(2) : prot(c));
+
+  const pll = S["pll" + c] === 1, pl = num(S["pl" + c]);
+  const sum = k => m.bridge ? (typeof S[k + "1"] === "number" ? num(S[k + "1"]) + num(S[k + "2"]) : undefined) : S[k + c];
+  const lim = pll ? (m.bridge ? pl * 2 : pl) : 0;
+  setMeter($(".rms", el), sum("rw"), m.wmax, lim);
+  setMeter($(".peak", el), sum("pw"), m.wmax * 1.5, lim ? lim * 1.5 : 0);
+
+  const ft = num(S.ft, 99), t1 = S["t" + (m.bridge ? 1 : c)], t2 = m.bridge ? S.t2 : undefined;
+  const t = $(".ro.t", el), tv = [t1, t2].filter(x => typeof x === "number");
+  t.querySelector("b").innerHTML = tv.length ? tv.join(" · ") + "<em>°C</em>" : "—";
+  t.classList.toggle("hot", oh || tv.some(x => x >= ft));
+  const spv = m.bridge ? [S.sp1, S.sp2] : [S["sp" + c]];
+  $(".ro.sp b", el).innerHTML = spv.every(x => typeof x === "number") ? spv.join(" · ") + "<em>V</em>" : "—";
+  const plEl = $(".ro.pl", el);
+  plEl.classList.toggle("off", !pll);
+  plEl.querySelector("b").innerHTML = pll ? (m.bridge ? pl * 2 : pl) + "<em>W</em>" : "OFF";
+}
+
+/* ---------- Réglages (générés depuis /api/meta) ---------- */
+function buildSettings() {
+  const groups = {0: "Général", 1: "Canal 1", 2: "Canal 2"};
+  const cfg = META.filter(e => e.o && e.o.entity_category === "config" && (e.t === "switch" || e.t === "number"));
+  if (!cfg.length) { $("#settings").style.display = "none"; return; }
+  $("#sgrid").innerHTML = Object.keys(groups).map(g => {
+    const rows = cfg.filter(e => e.g == g).map(e => {
+      const id = "s_" + e.k;
+      if (e.t === "switch") return `<div class="row" data-k="${e.k}"><label for="${id}">${esc(e.n)}</label><button class="tog" id="${id}" type="button" role="switch" aria-checked="false" data-k="${e.k}"></button></div>`;
+      return `<div class="row" data-k="${e.k}"><label for="${id}">${esc(e.n)}</label><div class="num" data-k="${e.k}" data-min="${e.o.min}" data-max="${e.o.max}" data-step="${e.o.step || 1}">
+        <button type="button" data-d="-1" aria-label="Moins">−</button><input id="${id}" inputmode="numeric" autocomplete="off"><button type="button" data-d="1" aria-label="Plus">+</button><em>${esc(e.o.unit_of_measurement || "")}</em></div></div>`;
+    }).join("");
+    return rows ? `<div class="sgroup" data-g="${g}"><h3>${groups[g]}</h3><p class="hint" hidden></p>${rows}</div>` : "";
+  }).join("");
+
+  $$(".tog").forEach(t => t.onclick = () => {
+    const k = t.dataset.k, nv = val(k) ? 0 : 1;
+    if (k === "br") {
+      if (S.p1 === 1 || S.p2 === 1) {
+        toast("Éteindre l'ampli avant de changer de mode", "Le passage stéréo / pont se fait ampli éteint : le câblage des enceintes change.", "err");
+        return;
+      }
+      if (!confirm(nv ? "Passer en mode pont ?\nVérifier que les enceintes sont câblées pour le pont." : "Revenir en mode stéréo ?\nVérifier que les enceintes sont câblées pour la stéréo.")) return;
+    }
+    cmd(k, nv);
+  });
+  $$(".num").forEach(n => {
+    const k = n.dataset.k, inp = $("input", n), min = +n.dataset.min, max = +n.dataset.max, step = +n.dataset.step;
+    const set = v => { if (!isNaN(v)) cmd(k, Math.max(min, Math.min(max, Math.round(v / step) * step))); };
+    $$("button", n).forEach(b => b.onclick = () => set(num(val(k)) + step * +b.dataset.d));
+    inp.onchange = () => set(parseFloat(inp.value));
+    inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+  });
+}
+
+// Mode pont : le Mega n'utilise que les réglages du canal 1 (volume,
+// pas, limiteurs, volume de démarrage) ; le filtre est inactif.
+const BRIDGE_HIDE = new Set(["fl1", "fl2", "st2", "sv2", "cll2", "pll2", "pl2"]);
+const GROUP_TITLES = {false: ["Général", "Canal 1", "Canal 2"], true: ["Général", "Pont · canaux 1 + 2", "Canal 2 · en pont"]};
+const GROUP_HINTS = {1: "Réglages appliqués aux deux moitiés du pont.", 2: "Volume max : le plus petit des deux canaux est appliqué."};
+
+function updSettings() {
+  $$(".sgroup").forEach(g => {
+    const n = +g.dataset.g, h = $(".hint", g);
+    $("h3", g).textContent = GROUP_TITLES[!!bridgeMode][n];
+    h.hidden = !bridgeMode || !GROUP_HINTS[n];
+    h.textContent = GROUP_HINTS[n] || "";
+  });
+  $$(".row[data-k]").forEach(r => r.hidden = !!bridgeMode && BRIDGE_HIDE.has(r.dataset.k));
+  $$(".tog").forEach(t => {
+    const k = t.dataset.k;
+    t.setAttribute("aria-checked", val(k) === 1);
+    t.classList.toggle("pend", k in pending);
+    t.disabled = !(D && D.ready) || (k === "vs" && S.br === 1);
+  });
+  $$(".num").forEach(n => {
+    const k = n.dataset.k, inp = $("input", n);
+    if (document.activeElement !== inp) inp.value = typeof val(k) === "number" ? val(k) : "";
+    n.classList.toggle("pend", k in pending);
+  });
+}
+
+/* ---------- Rendu général ---------- */
+function pill(id, cls, txt) {
+  const p = $(id);
+  p.className = "pill " + cls;
+  if (txt !== undefined) p.lastChild.textContent = txt;
+}
+
+function renderAll() {
+  if (!D) return;
+  const br = S.br === 1;
+  if (br !== bridgeMode) {
+    if (bridgeMode !== null) toast(br ? "Mode pont activé" : "Mode stéréo activé",
+      br ? "Un seul module : volume et marche communs, puissances additionnées." : "Les deux canaux sont de nouveau indépendants.", "ok");
+    bridgeMode = br;
+    buildModules();
+  }
+  modules().forEach(updModule);
+  updSettings();
+
+  $("#pMode").textContent = typeof S.br === "number" ? (br ? "PONT" : "STÉRÉO") : "—";
+  $$(".lamp").forEach(l => l.classList.toggle("on", S[l.dataset.k] === 1));
+}
+
+function render(d) {
+  D = d;
+  S = d.state || {};
+  const now = Date.now();
+  // valeurs en attente : confirmées par l'état, ou abandonnées après 5 s
+  for (const k in pending) if (S[k] === pending[k].v || now - pending[k].t > 5000) delete pending[k];
+
+  // accusés du Mega
+  if (d.ack) {
+    if (lastAck !== null && d.ack.n !== lastAck) {
+      if (!d.ack.ok) {
+        delete pending[d.ack.k];
+        toast("Refusé par l'ampli : " + (NAMES[d.ack.k] || d.ack.k), d.msg || "", "err");
+      }
+      else if (d.ack.k === "save") toast("Réglages enregistrés dans l'EEPROM", "", "ok");
+    }
+    lastAck = d.ack.n;
+  }
+
+  pill("#pLink", d.online ? (d.ready ? "ok" : "warn") : "bad");
+  pill("#pMqtt", d.mqtt === 1 ? "ok" : d.mqtt === 0 ? "bad" : "");
+  $("#pMqtt").style.display = d.mqtt === -1 ? "none" : "";
+  const q = d.rssi > -55 ? 4 : d.rssi > -65 ? 3 : d.rssi > -75 ? 2 : 1;
+  $$("#pWifi .bars span").forEach((b, i) => b.classList.toggle("on", i < q));
+  $("#rssi").textContent = d.rssi + " dBm";
+  $("#pWifi").className = "pill" + (q > 1 ? " ok" : " warn");
+
+  const m = $("#msg");
+  const txt = d.msg || "—";
+  if (m.textContent !== txt) { m.textContent = txt; m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); }
+
+  const ban = $("#banner");
+  const wd = d.online && S.wd === 1;
+  ban.className = "banner" + (!d.online || wd ? " show bad" : !d.ready ? " show" : "");
+  $("#bannerTxt").textContent = !d.online ? "Liaison avec l'ampli perdue : vérifier le câble série et l'alimentation du Mega. L'ampli reste pilotable sur son écran."
+    : !d.ready ? "Initialisation de l'ampli en cours (démarrage automatique, décharge des alimentations…)"
+    : "L'ampli a redémarré après un blocage (chien de garde) : démarrage automatique annulé. Vérifier l'ampli avant de le rallumer.";
+
+  $("#fMega").textContent = "v" + fw(S.fw);
+  $("#fEsp").textContent = "v" + d.ver;
+  $("#fUp").textContent = typeof S.up === "number" ? dur(Math.floor(S.up / 60)) : "—";
+  $("#fTup").textContent = dur(S.tup);
+  $("#fTon").textContent = dur(S.ton);
+  $("#fIp").textContent = d.ip || "";
+  renderAll();
+}
+
+function offline() {
+  const ban = $("#banner");
+  ban.className = "banner show bad";
+  $("#bannerTxt").textContent = "Passerelle ESP32 injoignable : nouvelle tentative…";
+  pill("#pLink", "bad");
+  $$(".module").forEach(m => m.classList.add("locked"));
+}
+
+/* ---------- Boucle d'interrogation ---------- */
+async function poll() {
+  clearTimeout(timer);
+  try {
+    const r = await fetch("/api/status", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) { offline(); }
+  const delay = fast > 0 ? (fast--, 250) : document.hidden ? 5000 : 800;
+  timer = setTimeout(poll, delay);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+let toastTimer = 0;
+function toast(title, detail, cls) {
+  const t = $("#toast");
+  t.className = "show " + (cls || "");
+  t.innerHTML = esc(title) + (detail ? "<small>" + esc(detail) + "</small>" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "", 4500);
+}
+
+$("#saveBtn").onclick = () => cmd("save", 1);
+
+fetch("/api/meta").then(r => r.json()).then(m => {
+  META = m;
+  m.forEach(e => NAMES[e.k] = (e.g ? "canal " + e.g + " · " : "") + e.n.toLowerCase());
+  buildSettings();
+  renderAll();
+}).catch(() => { $("#settings").style.display = "none"; });
+poll();
+</script>
+</body>
+</html>

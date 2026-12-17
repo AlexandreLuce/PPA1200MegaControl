@@ -1,35 +1,221 @@
 # PPA1200MegaControl
-Hardware and Software based on arduino mega and Nextion lcd touchscreen designed to replace defective Stage Accompany PPA 1200 Front Panel
-
-## This is a Work In Progress !!
+Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, designed to replace the defective front panel of a Stage Accompany PPA 1200 amplifier.
 
 <img class="fit-picture"
      src="https://github.com/AlexandreLuce/PPA1200MegaControl/blob/master/Docs/Img/Img_2.jpg"
-     alt="Before / After" />   
+     alt="Before / After" />
 
 <img class="fit-picture"
      src="https://github.com/AlexandreLuce/PPA1200MegaControl/blob/master/Docs/Img/Img_1.jpg"
      alt="Screen" />
-     
-  
-     
-<h2>To Do</h2> 
+
+## Features
+
+- Per-channel power sequencing, as on the original amp: supply relays
+  switched one after the other (400 ms apart, to spread the inrush current),
+  speakers connected **5 s later** through the output relay, only if the DC
+  protection is OK and the supply is up, then a volume fade-in. There is an
+  8 s minimum delay before a restart, and auto-start is available.
+- Volume through the two AD7545 DACs used as attenuators, with an 81-step
+  table and a 2 ms/step ramp (no zipper noise). In bridge mode both DACs
+  are loaded **at the same instant**.
+- Protections handled by the Mega alone (see [Safety](#safety)): DC fault
+  trip with lockout, supply failure, thermal protection, watchdog, clip
+  limiter and power limiter (RMS and 1.5 × peak, up to 1200 W).
+- Input/chassis ground lift, filter, bridge mode and volume sync, all stored
+  in EEPROM. The filter is forced off in bridge mode, so both halves of the
+  bridge stay identical, and comes back when you return to stereo.
+- Cumulative running time (controller on / amp on) recorded in a
+  wear-levelled EEPROM ring.
+- **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)); the
+  amp works the same without it:
+  - web dashboard in the Stage Accompany blue;
+  - Home Assistant via MQTT auto-discovery;
+  - WiFi setup page with network scan and fallback access point;
+  - RGB status LED;
+  - OTA update of the ESP32.
+
+## Safety
+
+All protections run on the Mega. They do not depend on the touchscreen or on
+the ESP32.
+
+| Protection | Behaviour |
+|------------|-----------|
+| DC fault | The DC inputs are read every 2 ms, including during relay delays, volume ramps and touchscreen waits. On a fault the DAC goes to zero and the output relay opens at once; the supply relay opens 100 ms later. In bridge mode both channels are cut. |
+| DC lockout | After a DC fault the channel is **locked**, and the lock is kept in EEPROM across power cuts. A locked channel cannot be started remotely or by auto-start. To re-arm it, press its power button twice within 5 s on the touchscreen, or use **Re-arm** on the web page / Home Assistant (`rs1` / `rs2`). |
+| Power-on check | Before the speakers are connected (5 s after the supply relay), the DC input and the supply voltage are checked; a failure aborts the power-on and the speakers never see it. |
+| Supply failure | A running channel whose supply drops is cut. |
+| Temperature | Fan high speed above the threshold (default 30 °C, settable from 20 to 65 °C). At **85 °C** the signal is muted (fade to zero); at **90 °C** the supply relay is opened. Below **80 °C** the volume is restored, or the channel restarts if it was cut by heat. A channel cannot be started at 80 °C or more. A disconnected sensor (reading below 1 °C) forces the fan to full speed and shows a message. These thresholds follow the PPA 1200 manual (§5.5). |
+| Watchdog | If the program stops running for 1 s, the watchdog interrupt sets the DAC to zero, releases all relays, then resets the Mega. After a watchdog reset, auto-start is suspended and the touchscreen shows `Watchdog Reset`. |
+| Boot state | The first thing `setup()` does is set the latch and DAC control lines to their idle level and clear every relay and both DACs. |
+| Switching | Ground lift and filter changes are made with the volume faded out; the filter change also opens the output relay. |
+| Bridge mode | Switching between stereo and bridge turns the amp off first (manual §4.10). From the web page or Home Assistant it is refused while the amp is on. |
+
+### Without the ESP32
+
+The ESP32 bridge is optional. The Mega does not wait for it:
+- serial output is non-blocking and no acknowledgement is expected;
+- RX3 has the internal pull-up enabled, so an unconnected input reads idle
+  instead of noise.
+
+The amp starts and runs from the touchscreen exactly the same with or without
+the bridge, and the bridge can be connected later. Connect or disconnect it
+with the amp off.
+
+### Hardware recommendations
+
+- **Control lines during reset.** For 1–2 s after power-up or a reset
+  (bootloader), the Mega pins are inputs. The shield only has 220 Ω series
+  resistors, so during that time the latch-enable and DAC chip-select lines
+  float. Recommended:
+  - 10 kΩ pull-down on the two 74HC373 LE lines (pins 51 / 53);
+  - 10 kΩ pull-up on the two AD7545 CS lines (pins 49 / 47).
+- **DC inputs (pins 50 / 52, 1 = OK).** A pull-down (10–47 kΩ) makes a
+  broken wire read as a fault instead of floating. Check that the DC
+  protection output can drive it.
+- **USB.** Opening the serial port resets the Mega (DTR auto-reset), which
+  releases every relay. Do not plug in USB while the amp is playing.
+- **Bootloader.** Use a current Mega 2560 bootloader. The very first 2010
+  bootloader loops on watchdog resets.
+- **ESP32 link.** Level-shift Mega TX3 (5 V) down to the ESP32 RX (see the
+  [bridge README](esp32_bridge/README.md)). A divider or shifter also keeps
+  the Mega from back-powering an unpowered ESP32 through its RX pin.
+
+## Repository layout
+
+| Path | Content |
+|------|---------|
+| `platformio.ini`, `src/` | Arduino Mega 2560 firmware (PlatformIO, `STAGE_Control.ino` + modules) |
+| `lib/Nextion/` | ITEAD Nextion library (Serial2, faster touch-event loop, small accessors) |
+| `esp32_bridge/` | ESP32 / ESP32-S3 WiFi bridge (PlatformIO project, see its README) |
+| `Nextion/` | Nextion HMI project and compiled `.tft` |
+| `Docs/` | Datasheets (AD7545...), shield schematics, PPA 1200 manuals, pictures |
+| `3D Parts/` | Printable front panel parts |
+
+The original Arduino IDE sketch (v1) is still in the git history: folder
+`Arduino/STAGE_Control` at commit `9edeb83`.
+
+## Building the Mega firmware
+
+1. Install [PlatformIO](https://platformio.org/) (VS Code extension or CLI).
+2. Open the repository root as a project and run
+   `pio run -e megaatmega2560 -t upload`.
+
+   Or flash the `firmware.hex` attached to a release with avrdude / XLoader.
+3. Load `Nextion/GUI_Stage_Control.tft` on the touchscreen (SD card).
+
+Wiring (Mega side):
+
+| Function | Pins |
+|----------|------|
+| Shared 12-bit bus (74HC373 latches + AD7545 DB0..DB11) | 25, 23, 29, 27, 33, 31, 37, 35, 41, 39, 45, 43 |
+| 74HC373 latch enable Ch1 / Ch2 | 51 / 53 |
+| AD7545 CS Ch1 / Ch2 | 49 / 47 (same port, loaded together in bridge mode) |
+| Analog inputs Ch1 (supply, signal, temp, clip, peak I, RMS V, RMS I, peak V) | A8..A15 |
+| Analog inputs Ch2 | A0..A7 |
+| DC protection Ch1 / Ch2 (1 = OK) | 52 / 50 |
+| Nextion touchscreen | Serial2 (16 TX2 / 17 RX2), 115200 baud |
+| ESP32 bridge (optional) | Serial3 (14 TX3 / 15 RX3), 115200 baud – see [`esp32_bridge/README.md`](esp32_bridge/README.md) |
+
+## To Do
 
   - [X] Power off on DC fail function
   - [X] Limit Fan threshold
   - [X] Delay for channel start
   - [X] Test clip feedback
-  - [ ] Implement fast ADC
-  - [ ] Implement fast digital write
-  - [ ] Improve volume function in bridge mode (sync com with AD7545)
+  - [X] Implement fast ADC
+  - [X] Implement fast digital write
+  - [X] Improve volume function in bridge mode (sync com with AD7545)
   - [X] Fix volume function => Start/Steps
-  - [ ] Record Uptime
+  - [X] Record Uptime
   - [X] Auto Start Function
   - [X] Arduino feedback to lcd for Lift Chassis, Volume Synchronisation
   - [X] Arduino feedback to lcd for Lift Input and Filter Channels 1 2
-  - [ ] Improve 3d part with a sliding cover, and better lcd panel fixing 
+  - [ ] Improve 3d part with a sliding cover, and better lcd panel fixing
   - [X] Find analog input voltage to peak and rms volts conversion
   - [X] Display peak power and rms power
   - [X] Volume reduction function regarding power
   - [X] Volume reduction function in case of clip
   - [ ] Add remote control with RS232 Serial TTL to TCP/ IP RJ45 Convert Transmission Module
+  - [X] Web interface and Home Assistant integration (ESP32 WiFi bridge)
+
+## Changelog
+
+### v2.1.0
+
+**Safety (Mega firmware)**
+- Non-blocking protection loop (`safetyTick`, every 2 ms). It also runs
+  while waiting for the touchscreen: with no screen connected, each command
+  used to block for up to 100 ms with the DC input unwatched.
+- Speakers connected 5 s after power-on (the original amp's delay), with
+  the DC and supply checks done just before. Supply relays are staggered by
+  400 ms.
+- DC fault lockout stored in EEPROM, re-armed locally (double press) or
+  remotely (`rs1` / `rs2`).
+- Thermal protection: mute at 85 °C, supply relay off at 90 °C, resume and
+  automatic restart below 80 °C, disconnected-sensor detection.
+  The temperature is read every 2 s (it was every 30 s).
+- 1 s watchdog: outputs forced safe, then reset; auto-start suspended after a
+  watchdog reset.
+- Safe output state at boot; volume faded out while switching ground lift
+  and filter.
+- Remote bridge-mode change refused while the amp is on.
+- Analog inputs read twice after each channel change, so the fast ADC no
+  longer reads a value influenced by the previous channel.
+
+**ESP32 link and bridge**
+- The Mega runs normally without the ESP32 (RX3 pull-up, non-blocking
+  transmit).
+- New state keys:
+  - `out1/2`: speakers connected (`p1/2` is now 1 as soon as power-on starts);
+  - `lk1/2`: DC lockout;
+  - `oh1/2`: overheat;
+  - `wd`: watchdog reset.
+- New command `rs1/2`: re-arm.
+- A status line is sent at once on any power or protection change.
+- Web interface restyled in the Stage Accompany blue. It shows the 5 s
+  start phase, the DC lock with a **Re-arm** button, overheat and the
+  watchdog banner. A mode change is blocked while the amp is on.
+- Home Assistant: 8 new entities (lockout, overheat, speakers connected,
+  re-arm buttons, watchdog). The status LED also shows lockout, overheat and
+  watchdog resets as a fault.
+
+### v2.0.0
+
+**Mega firmware**
+- Ported to PlatformIO; compiles without `-fpermissive` and without warnings
+  (`-Wall -Wextra`). RAM use dropped from 61 % to 46 %: strings and the
+  volume table are now in flash, with smaller types.
+- Fast ADC (prescaler 32), direct port access for the bus and chip selects.
+  Bridge mode loads both AD7545 at once, with a volume ramp to avoid
+  clicks.
+- Non-blocking scheduler with a display cache: only changed values are sent
+  to the Nextion. The touch-event loop no longer waits 8 ms per byte.
+- Fixes:
+  - out-of-range volume index from a blank EEPROM;
+  - power limit stored on one byte;
+  - watt calculation overflow;
+  - bridge power-off order;
+  - DC and supply faults now cut both channels in bridge mode;
+  - asymmetric fan hysteresis;
+  - auto-start precedence bug;
+  - wrong Nextion component names on the bridge and info pages.
+- Safety review:
+  - the DC input is read every 2 ms even during relay delays (400 ms at
+    power-on, filter switching) and volume ramps; before, a fault on a
+    running channel could go unseen for about half a second;
+  - at power-on the DAC is set to zero and the DC input is checked before
+    the output relay closes; a fault aborts the power-on;
+  - volume changes are refused while a channel is off, so a channel can
+    no longer start at a volume set while it was off;
+  - the filter relay is forced off in bridge mode, as the touchscreen
+    already showed.
+- Settings changed remotely now update the touchscreen widgets as well.
+- Power limit up to 1200 W; cumulative running time stored in EEPROM.
+- Serial3 link to the ESP32 bridge: checksummed text protocol, command
+  acknowledges, full state every second.
+
+**ESP32 bridge** (new): web dashboard with bridge-mode layout, WiFi scan and
+fallback access point, MQTT / Home Assistant discovery, RGB status LED,
+OTA update.
