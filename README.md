@@ -1,13 +1,11 @@
 # PPA1200MegaControl
 Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, designed to replace the defective front panel of a Stage Accompany PPA 1200 amplifier.
 
-<img class="fit-picture"
-     src="https://github.com/AlexandreLuce/PPA1200MegaControl/blob/master/Docs/Img/Img_2.jpg"
-     alt="Before / After" />
+<img src="Docs/Img/Img_2.jpg"
+     alt="New front panel with the Nextion touchscreen (top) above an original Stage Accompany PPA 1200 front panel (bottom)" />
 
-<img class="fit-picture"
-     src="https://github.com/AlexandreLuce/PPA1200MegaControl/blob/master/Docs/Img/Img_1.jpg"
-     alt="Screen" />
+<img src="Docs/Img/Img_1.jpg"
+     alt="Nextion touchscreen in stereo mode: volume per channel, heatsink temperatures, clip indicators and channel power buttons" />
 
 ## Features
 
