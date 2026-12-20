@@ -156,6 +156,19 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.3.2
+
+ESP32 bridge 2.3.2 only; the Mega firmware is unchanged (2.3.1).
+
+- The web interface is now called **Stage Control**, on the ESP32 and on the
+  Raspberry Pi bridge: STAGE CONTROL logo on every page, with a subtitle
+  naming what the page controls (PPA1200 amp, Rotel RSP-1068 preamp,
+  settings, update), page titles, footer, login prompt (realm) and start-up
+  message. The logo shrinks and wraps on narrow screens.
+- Unchanged: MQTT prefix `ppa1200` (Home Assistant entities are kept), the
+  ESP32 host name `ppa1200.local` and fallback access point `PPA1200-xxxx`.
+- The ESP32 version now follows the release number (2.2.1 → 2.3.2).
+
 ### v2.3.1
 
 Mega firmware 2.3.1; the ESP32 bridge is unchanged (2.2.1).

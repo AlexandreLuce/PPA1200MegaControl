@@ -33,7 +33,7 @@
 #include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.2.1"
+#define BRIDGE_VERSION "2.3.2"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
