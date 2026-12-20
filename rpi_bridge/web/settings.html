@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#051720">
+<title>PPA1200 · Réglages</title>
+<style>
+:root{--bg:#051720;--txt:#e6f1f6;--mut:#b3cfdc;--faint:#86aec1;--ink:#03111a;--ink-mut:#86a8b8;--acc:#5ccaf6;--acc-dim:#3a85a8;--lnk:#cdeffd;--face:linear-gradient(180deg,#23739b 0%,#1c6185 52%,#16506d 100%);--face-edge:#0a3044;--green:#36f58a;--red:#ff4545;--yellow:#ffd23f;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--txt);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(900px 480px at 50% -200px,#14506d 0%,transparent 72%),var(--bg);padding:0 0 32px}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:620px;margin:0 auto;padding:0 14px}
+.top{display:flex;align-items:baseline;justify-content:space-between;padding:22px 4px 16px}
+.logo{font:300 22px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa;text-decoration:none}
+.logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
+.sub{font:600 10px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--ink-mut)}
+.panel{position:relative;padding:18px;margin-bottom:14px;border-radius:16px;border:1px solid var(--face-edge);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 4px),var(--face);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.55)}
+h2{margin:0 0 12px;font:700 10px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#bfe8fb}
+.state{display:flex;align-items:center;gap:12px}
+.state i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--faint)}
+.state.ok i{background:var(--green);box-shadow:0 0 9px var(--green)}
+.state.warn i{background:var(--yellow);box-shadow:0 0 9px var(--yellow)}
+.state.bad i{background:var(--red);box-shadow:0 0 9px var(--red)}
+.state b{display:block;font-weight:600}
+.state small{color:var(--mut)}
+.amp{padding:12px;margin-bottom:10px;border-radius:12px;background:rgba(3,17,26,.32);border:1px solid rgba(0,0,0,.25)}
+.amp:last-child{margin-bottom:0}
+.amp .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.amp .slot{font:700 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+.amp .field{display:flex;gap:8px}
+label{display:block;margin:12px 0 6px;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+input{width:100%;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--face-edge);background:var(--ink);color:var(--acc);font:500 15px var(--mono);min-width:0}
+input:focus{outline:none;border-color:var(--acc)}
+.actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap}
+.btn{height:42px;padding:0 22px;border-radius:10px;border:1px solid #7fd6fa;cursor:pointer;background:linear-gradient(180deg,#3596c6,#1f6f95);color:#fff;font-weight:600;letter-spacing:.06em;box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3);flex:none}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.alt{background:linear-gradient(180deg,#2b4f63,#1b3443);border-color:rgba(255,255,255,.28)}
+.btn.warn{background:linear-gradient(180deg,#c2493f,#8f2b24);border-color:#ff9c93}
+.sys{display:flex;gap:10px;flex-wrap:wrap}
+.ghost{height:32px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:none;color:var(--mut);cursor:pointer;font-size:12px}
+.note{margin-top:12px;color:var(--mut);font-size:13px}
+.note:empty{display:none}
+.note.ok{color:#9ff0c3}.note.err{color:#ffb3b3}
+.hint{margin:0 0 4px;color:var(--mut);font-size:13px}
+code{font-family:var(--mono);color:var(--lnk)}
+.grid2{display:grid;grid-template-columns:1fr 110px;gap:0 10px}
+.grid2 label,.grid2 input{min-width:0}
+.port{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:rgba(3,17,26,.32);border:1px solid rgba(0,0,0,.25)}
+.port .nm{flex:1;min-width:0}
+.port .nm b{display:block;font-weight:600}
+.port .nm small{display:block;color:var(--mut);font:500 11px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select{height:38px;padding:0 10px;border-radius:9px;border:1px solid var(--face-edge);background:var(--ink);color:var(--acc);font:500 13px var(--sans)}
+.back{display:block;text-align:center;color:var(--acc);text-decoration:none;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><a class="logo" href="/">PPA<b>1200</b></a><span class="sub">Réglages</span></header>
+
+  <section class="panel">
+    <h2>Raspberry</h2>
+    <div class="state" id="pi"><i></i><div><b>…</b><small></small></div></div>
+    <div class="actions">
+      <span class="hint">Les amplis et le préampli continuent de fonctionner seuls. Après l'extinction, attendre l'arrêt du voyant vert du Raspberry avant de le débrancher ; il ne redémarre qu'en le rebranchant.</span>
+      <span class="sys"><button class="btn alt" id="reboot" type="button">Redémarrer</button><button class="btn warn" id="poweroff" type="button">Éteindre</button></span>
+    </div>
+    <div class="note" id="snote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Amplis</h2>
+    <p class="hint">Chaque ampli est rattaché au port USB du Raspberry sur lequel il est branché (3 amplis au plus). Un nouvel ampli prend le premier emplacement libre.</p>
+    <div id="amps"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Ports USB</h2>
+    <p class="hint">Chaque adaptateur USB-série est identifié tout seul : Arduino Mega (amplis) puis préampli Rotel RSP-1068 (s'il est allumé). Le rôle peut être fixé ici.</p>
+    <div id="ports"></div>
+    <div class="note" id="pnote"></div>
+  </section>
+
+  <form class="panel" id="mform" autocomplete="off">
+    <h2>Home Assistant (MQTT)</h2>
+    <div class="state" id="mstate"><i></i><div><b>…</b><small></small></div></div>
+    <div class="grid2">
+      <div><label for="mhost">Broker (adresse ou nom)</label><input id="mhost" maxlength="63" autocapitalize="none" spellcheck="false" placeholder="vide = MQTT désactivé"></div>
+      <div><label for="mport">Port</label><input id="mport" inputmode="numeric" maxlength="5"></div>
+    </div>
+    <label for="muser">Utilisateur</label>
+    <input id="muser" maxlength="63" autocapitalize="none" spellcheck="false">
+    <label for="mpass">Mot de passe</label>
+    <input id="mpass" type="password" maxlength="63" autocapitalize="none" spellcheck="false">
+    <label for="mbase">Préfixe des sujets</label>
+    <input id="mbase" maxlength="40" autocapitalize="none" spellcheck="false">
+    <div class="actions"><span></span><button class="btn" id="mgo" type="submit">Enregistrer</button></div>
+    <div class="note" id="mnote"></div>
+  </form>
+
+  <form class="panel" id="wform" autocomplete="off">
+    <h2>Accès à la page</h2>
+    <p class="hint">Identifiants demandés par le navigateur (authentification HTTP). Laisser le mot de passe vide pour le garder.</p>
+    <div class="grid2" style="grid-template-columns:1fr 1fr">
+      <div><label for="wuser">Utilisateur</label><input id="wuser" maxlength="32" autocapitalize="none" spellcheck="false"></div>
+      <div><label for="wpass">Nouveau mot de passe</label><input id="wpass" type="password" maxlength="63" autocapitalize="none" spellcheck="false" autocomplete="new-password"></div>
+    </div>
+    <div class="actions"><span></span><button class="btn" id="wgo" type="submit">Enregistrer</button></div>
+    <div class="note" id="wnote"></div>
+  </form>
+  <a class="back" href="/">← Retour au tableau de bord</a>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const fw = v => typeof v === "number" ? Math.floor(v / 10000) + "." + Math.floor(v / 100) % 100 + "." + v % 100 : "";
+const dur = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? d + " j " + h % 24 + " h" : h ? h + " h " + String(m % 60).padStart(2, "0") : m + " min"; };
+let C = null, mFilled = false, wFilled = false, ampSig = "";
+
+function note(id, t, cls) { const n = $(id); n.textContent = t; n.className = "note " + (cls || ""); }
+
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"X-PPA": "1", "Content-Type": "application/x-www-form-urlencoded"}, body});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.err || "Erreur " + r.status);
+  return j;
+}
+const enc = o => Object.entries(o).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+
+function renderAmps() {
+  const list = C.amps;
+  const sig = list.map(a => a.id + ":" + a.known).join(",");
+  if (sig !== ampSig) {
+    ampSig = sig;
+    $("#amps").innerHTML = list.map(a => `<div class="amp" data-a="${a.id}">
+      <div class="head"><span class="slot">Emplacement ${a.id}</span><div class="state"><i></i><div><b></b><small></small></div></div></div>
+      <div class="field"><input maxlength="32" aria-label="Nom de l'ampli ${a.id}" value="${esc(a.name)}"><button class="btn" type="button">Renommer</button></div>
+      <div class="actions" style="margin-top:10px"><span class="hint" style="margin:0"></span><button class="ghost" type="button" hidden>Libérer l'emplacement</button></div>
+      <div class="note"></div></div>`).join("");
+    list.forEach(a => {
+      const el = document.querySelector(`.amp[data-a="${a.id}"]`), n = el.querySelector(".note");
+      const say = (t, c) => { n.textContent = t; n.className = "note " + (c || ""); };
+      el.querySelector(".btn").onclick = async () => {
+        try { await post("/api/amp", enc({a: a.id, name: el.querySelector("input").value.trim()})); say("Nom enregistré.", "ok"); refresh(); }
+        catch (e) { say(e.message, "err"); }
+      };
+      el.querySelector(".ghost").onclick = async () => {
+        if (!confirm("Libérer l'emplacement " + a.id + " ?\nL'ampli est retiré de Home Assistant ; le prochain ampli branché prendra cette place.")) return;
+        try { await post("/api/amp", enc({a: a.id, forget: 1})); say("Emplacement libéré.", "ok"); refresh(); }
+        catch (e) { say(e.message, "err"); }
+      };
+    });
+  }
+  list.forEach(a => {
+    const el = document.querySelector(`.amp[data-a="${a.id}"]`), st = el.querySelector(".state");
+    st.className = "state " + (!a.known ? "" : a.online ? "ok" : a.present ? "warn" : "bad");
+    st.querySelector("b").textContent = !a.known ? "Libre" : a.online ? "En ligne" : a.present ? "Pas de réponse" : "Non branché";
+    st.querySelector("small").textContent = a.online ? "firmware " + fw(a.fw) : "";
+    el.querySelector(".actions .hint").textContent = a.known ? a.port + (a.dev ? " · " + a.dev : "") : "aucun ampli attribué";
+    el.querySelector(".ghost").hidden = !a.known || a.present;
+  });
+}
+
+const ROLES = {"": "Détection automatique", amp1: "Ampli 1", amp2: "Ampli 2", amp3: "Ampli 3", rotel: "Préampli Rotel", ignore: "Ignoré"};
+let portSig = "";
+function renderPorts() {
+  const box = $("#ports"), list = C.ports;
+  const names = {rotel: "Rotel RSP-1068", ignore: "non utilisé", "": "identification…"};
+  C.amps.forEach(a => names["amp" + a.id] = a.name);
+  const sig = JSON.stringify(list.map(p => [p.key, p.role, p.present, p.probing]));
+  if (sig === portSig) return;
+  if (document.activeElement && document.activeElement.tagName === "SELECT") return;   // menu ouvert
+  portSig = sig;
+  if (!list.length) { box.innerHTML = '<p class="hint" style="margin:0">Aucun adaptateur USB-série branché.</p>'; return; }
+  box.innerHTML = list.map((p, i) => `<div class="port"><div class="state ${p.present ? (p.role && p.role !== "ignore" ? "ok" : "warn") : "bad"}"><i></i></div>
+    <div class="nm"><b>${esc(p.label)} · ${esc(p.role ? names[p.role] : p.probing ? "identification…" : "non reconnu")}</b><small>${p.present ? esc(p.dev) : "débranché"} · ${esc(p.key)}</small></div>
+    <select data-i="${i}" aria-label="Rôle du port ${esc(p.label)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === p.role ? " selected" : ""}>${v}</option>`).join("")}</select></div>`).join("");
+  box.querySelectorAll("select").forEach(sel => sel.onchange = async () => {
+    const p = list[+sel.dataset.i];
+    if (sel.value.startsWith("amp") && !confirm("Attribuer ce port à l'emplacement " + sel.value.slice(3) + " ?\nUn ampli déjà attribué à cet emplacement sera libéré.")) { portSig = ""; renderPorts(); return; }
+    try { await post("/api/port", enc({key: p.key, role: sel.value})); note("#pnote", "Rôle enregistré.", "ok"); }
+    catch (e) { note("#pnote", e.message, "err"); }
+    portSig = ""; ampSig = ""; refresh();
+  });
+}
+
+async function refresh() {
+  try {
+    C = await (await fetch("/api/config", {cache: "no-store"})).json();
+  } catch (e) {
+    if (sysDown) {
+      $("#pi").className = "state bad";
+      $("#pi").innerHTML = `<i></i><div><b>Raspberry injoignable</b><small>arrêt ou redémarrage en cours</small></div>`;
+    }
+    return;
+  }
+  if (sysDown && Date.now() - sysDown > 15000) {   // de retour après un redémarrage
+    sysDown = 0;
+    $("#reboot").disabled = $("#poweroff").disabled = false;
+    note("#snote", "Raspberry de nouveau en service.", "ok");
+  }
+  renderPorts();
+  const pi = $("#pi");
+  pi.className = "state ok";
+  pi.innerHTML = `<i></i><div><b>${esc(C.host)}.local · ${esc(C.ip)}</b><small>Passerelle v${esc(C.ver)} · en service depuis ${dur(C.eup)}${typeof C.rssi === "number" ? " · WiFi " + C.rssi + " dBm" : ""}</small></div>`;
+  renderAmps();
+
+  const M = C.mqtt, st = $("#mstate");
+  st.className = "state " + (M.connected ? "ok" : M.enabled ? "warn" : "");
+  st.innerHTML = M.connected ? `<i></i><div><b>Connecté à ${esc(M.host)}:${M.port}</b><small>Sujets ${esc(M.base)}/amp1…3/… et rotel/preamp/… · découverte Home Assistant active</small></div>`
+    : M.enabled ? `<i></i><div><b>Non connecté à ${esc(M.host)}:${M.port}</b><small>${esc(M.error || "connexion en cours…")}</small></div>`
+    : !M.available ? `<i></i><div><b>MQTT indisponible</b><small>Installer python3-paho-mqtt (sudo apt install python3-paho-mqtt)</small></div>`
+    : `<i></i><div><b>MQTT désactivé</b><small>Renseigner un broker pour publier les amplis dans Home Assistant</small></div>`;
+  if (!mFilled) {
+    mFilled = true;
+    $("#mhost").value = M.host; $("#mport").value = M.port; $("#muser").value = M.user; $("#mbase").value = M.base;
+    $("#mpass").placeholder = M.hasPass ? "•••••• (inchangé)" : "";
+  }
+  if (!wFilled) {
+    wFilled = true;
+    $("#wuser").value = C.web.user;
+    $("#wpass").placeholder = C.web.hasPass ? "•••••• (inchangé)" : "aucun";
+  }
+}
+
+$("#mform").onsubmit = async e => {
+  e.preventDefault();
+  const o = {host: $("#mhost").value.trim(), port: $("#mport").value.trim() || "1883", user: $("#muser").value, base: $("#mbase").value.trim()};
+  if ($("#mpass").value || !(C && C.mqtt.hasPass)) o.pass = $("#mpass").value;
+  $("#mgo").disabled = true;
+  try {
+    await post("/api/mqtt", enc(o));
+    note("#mnote", "Réglages MQTT enregistrés, connexion au broker…", "ok");
+    $("#mpass").value = ""; mFilled = false;
+    setTimeout(refresh, 1500);
+  } catch (err) { note("#mnote", err.message, "err"); }
+  $("#mgo").disabled = false;
+};
+
+$("#wform").onsubmit = async e => {
+  e.preventDefault();
+  const o = {user: $("#wuser").value.trim()};
+  if ($("#wpass").value) o.pass = $("#wpass").value;     // vide : mot de passe inchangé
+  $("#wgo").disabled = true;
+  try {
+    await post("/api/web", enc(o));
+    note("#wnote", "Identifiants enregistrés : le navigateur va les redemander.", "ok");
+    $("#wpass").value = ""; wFilled = false;
+  } catch (err) { note("#wnote", err.message, "err"); }
+  $("#wgo").disabled = false;
+};
+
+refresh();
+let sysDown = 0;
+async function sysAction(action) {
+  const txt = action === "poweroff"
+    ? "Éteindre le Raspberry ?\n\nLa page et MQTT ne répondront plus. Il faudra le débrancher puis le rebrancher pour le rallumer."
+    : "Redémarrer le Raspberry ?\n\nLa page revient au bout d'une minute environ.";
+  if (!confirm(txt)) return;
+  $("#reboot").disabled = $("#poweroff").disabled = true;
+  try {
+    await post("/api/system", enc({action}));
+    sysDown = Date.now();
+    note("#snote", action === "poweroff" ? "Extinction en cours…" : "Redémarrage en cours…", "ok");
+  } catch (e) {
+    note("#snote", e.message, "err");
+    $("#reboot").disabled = $("#poweroff").disabled = false;
+  }
+}
+$("#reboot").onclick = () => sysAction("reboot");
+$("#poweroff").onclick = () => sysAction("poweroff");
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

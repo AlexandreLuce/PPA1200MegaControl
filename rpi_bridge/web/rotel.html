@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#051720">
+<title>Rotel RSP-1068 · PPA1200</title>
+<style>
+:root{
+  /* Bleu Stage Accompany (face avant PPA1200) */
+  --bg:#051720;--txt:#e6f1f6;--mut:#b3cfdc;--faint:#86aec1;
+  --face:linear-gradient(180deg,#23739b 0%,#1c6185 52%,#16506d 100%);
+  --face-edge:#0a3044;--face-deep:#0b2f41;--line:rgba(0,0,0,.28);--hl:rgba(255,255,255,.12);
+  --ink:#03111a;--ink-edge:#072433;--ink-mut:#86a8b8;
+  --acc:#5ccaf6;--acc-dim:#3a85a8;--blue:var(--acc);
+  --green:#36f58a;--red:#ff4545;--yellow:#ffd23f;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--txt);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 520px at 50% -220px,#14506d 0%,transparent 72%),var(--bg);
+  padding:0 0 calc(32px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+
+/* ---------- En-tête ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:14px}
+.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa}
+.logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
+.sub{font:600 10px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--ink-mut)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:14px;
+  background:#0a2533;border:1px solid #14455c;font:600 11px/1 var(--sans);letter-spacing:.08em;color:var(--ink-mut)}
+.pill i{width:7px;height:7px;border-radius:50%;background:#2a4553}
+.pill.ok i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.pill.warn i{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+.pill.bad i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.pill.ok,.pill.warn,.pill.bad{color:var(--txt)}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars span{width:3px;background:#2a4553;border-radius:1px}
+.bars span:nth-child(1){height:4px}.bars span:nth-child(2){height:7px}.bars span:nth-child(3){height:10px}.bars span:nth-child(4){height:12px}
+.bars span.on{background:var(--txt)}
+
+/* ---------- Onglets des amplis ---------- */
+.amps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.amps a.amp{text-decoration:none;color:inherit}
+.amp{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 14px;border-radius:12px;cursor:pointer;text-align:left;
+  border:1px solid #14455c;background:#0a2533;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:border-color .2s,background .2s}
+.amp:hover{border-color:#2a7aa0}
+.amp.sel{border-color:var(--acc);background:linear-gradient(180deg,#1c6185,#134b67);box-shadow:0 0 0 1px rgba(92,202,246,.35),0 8px 20px rgba(0,0,0,.45)}
+.amp>i{flex:none;width:9px;height:9px;border-radius:50%;background:#2a4553}
+.amp.ok>i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.amp.warn>i{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+.amp.bad>i{background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1s infinite}
+.amp .an{flex:1;min-width:0}
+.amp .an b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amp .an small{display:block;font:500 11px/1.3 var(--mono);color:var(--ink-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amp .chs{display:flex;gap:5px;flex:none}
+.amp .chs span{min-width:24px;height:22px;padding:0 5px;border-radius:6px;display:grid;place-items:center;font:700 10px/1 var(--sans);letter-spacing:.06em;
+  background:var(--ink);color:#4d6d7c;border:1px solid var(--ink-edge)}
+.amp .chs span.on{color:#062514;background:var(--green);border-color:var(--green);box-shadow:0 0 8px rgba(54,245,138,.5)}
+.amp .chs span.wait{color:#2a2000;background:var(--yellow);border-color:var(--yellow)}
+.amp .chs span.prot{color:#fff;background:var(--red);border-color:var(--red);animation:blink .8s infinite}
+.amp .chs span.clip{box-shadow:0 0 0 2px var(--red)}
+
+/* ---------- Panneau (face avant bleue brossée) ---------- */
+.panel{position:relative;border-radius:16px;border:1px solid var(--face-edge);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 4px),var(--face);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.55)}
+.screw{position:absolute;top:12px;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#d3dce1,#5d6a72 70%);box-shadow:0 1px 0 rgba(255,255,255,.15),inset 0 0 0 1px rgba(0,0,0,.45)}
+.screw::after{content:"";position:absolute;left:2px;right:2px;top:5px;height:1px;background:#2a343a;transform:rotate(var(--r,35deg))}
+.screw.l{left:12px}.screw.r{right:12px;--r:-20deg}
+/* fenêtre d'affichage encastrée */
+.inset{background:var(--ink);border:1px solid var(--ink-edge);box-shadow:inset 0 2px 8px rgba(0,0,0,.8),0 1px 0 var(--hl)}
+
+/* ---------- Afficheur messages ---------- */
+.display{display:flex;align-items:center;gap:14px;padding:12px 18px;margin-bottom:14px}
+.vfdline{flex:1;min-width:0;display:flex;align-items:center;gap:14px;height:40px;padding:0 16px;border-radius:9px}
+.vfdline small{font:600 9px/1 var(--sans);letter-spacing:.2em;color:var(--acc-dim)}
+#msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 16px/1 var(--mono);letter-spacing:.08em;
+  color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.6)}
+#msg.flash{animation:flash .6s}
+@keyframes flash{from{color:#fff;text-shadow:0 0 14px #bfeaff}}
+.lamps{display:flex;gap:16px}
+.lamp{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.lamp i{width:8px;height:8px;border-radius:50%;background:#0b2a39;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.lamp.on{color:#fff}
+.lamp.on i{background:var(--c,var(--acc));box-shadow:0 0 8px var(--c,var(--acc))}
+
+/* ---------- Bandeau d'état ---------- */
+.banner{display:none;align-items:center;gap:10px;margin-bottom:14px;padding:11px 16px;border-radius:10px;
+  background:rgba(255,210,63,.09);border:1px solid rgba(255,210,63,.4);color:#ffe49a;font-weight:600}
+.banner.show{display:flex}
+.banner.bad{background:rgba(255,69,69,.1);border-color:rgba(255,69,69,.45);color:#ffc2c2}
+.banner i{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+/* ---------- Modules de canal ---------- */
+.channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.channels.bridge{grid-template-columns:minmax(0,620px);justify-content:center}
+.module{padding:18px 20px 20px;transition:opacity .3s;animation:appear .45s ease both}
+@keyframes appear{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.bridge .module .mod-head{border-bottom-color:rgba(92,202,246,.5)}
+.bridge .mod-title h2{text-shadow:0 0 14px rgba(92,202,246,.7)}
+.sgroup .hint{margin:-2px 0 6px;font-size:12px;color:var(--mut)}
+.mod-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 14px;margin-bottom:16px;
+  border-bottom:1px solid var(--line);box-shadow:0 1px 0 var(--hl)}
+.mod-title{display:flex;align-items:baseline;gap:10px}
+.mod-title h2{margin:0;font:300 22px/1 var(--sans);letter-spacing:.18em;color:#f4f9fb;white-space:nowrap}
+.mod-title h2 b{font-weight:700}
+.mod-title span{font:600 9px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--mut)}
+.leds{display:flex;gap:14px}
+.led{display:inline-flex;align-items:center;gap:6px;font:700 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.led i{width:9px;height:9px;border-radius:50%;background:#0b2a39;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.led.on{color:#fff}
+.led.on i{background:var(--c);box-shadow:0 0 9px var(--c),0 0 2px var(--c)}
+.led.sig{--c:var(--green)}.led.clip{--c:var(--red)}.led.prot{--c:var(--red)}
+.led.prot.on i{animation:blink .5s infinite}
+
+/* alertes de protection dans le module */
+.alert{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;padding:8px 10px 8px 12px;border-radius:9px;font-weight:600;font-size:13px;
+  background:rgba(120,10,10,.45);border:1px solid rgba(255,69,69,.6);color:#ffd6d6}
+.alert i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1s infinite}
+.alert span{flex:1;min-width:0}
+.alert button{flex:none;height:30px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.4);cursor:pointer;
+  background:linear-gradient(180deg,#d33a3a,#9c2222);color:#fff;font-weight:700;letter-spacing:.06em}
+.alert button:active{transform:translateY(1px)}
+.alert.heat{background:rgba(110,80,0,.45);border-color:rgba(255,210,63,.6);color:#ffefb5}
+.alert.heat i{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+
+.mod-main{display:flex;align-items:center;justify-content:space-around;gap:16px;margin-bottom:18px}
+.vol{display:flex;flex-direction:column;align-items:center;gap:12px}
+.knob{position:relative;width:190px;height:190px;touch-action:none;cursor:grab;border-radius:50%;outline:none}
+.knob:active{cursor:grabbing}
+.knob:focus-visible{box-shadow:0 0 0 2px rgba(92,202,246,.85)}
+.knob svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.knob .track{fill:none;stroke:var(--ink);stroke-width:11;stroke-linecap:round}
+.knob .level{fill:none;stroke:var(--acc);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(92,202,246,.8));transition:stroke-dasharray .12s}
+.knob .tick{stroke:rgba(255,255,255,.32);stroke-width:2;stroke-linecap:round}
+.knob .tick.big{stroke:rgba(255,255,255,.82)}
+.knob .maxmark{stroke:var(--red);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--red))}
+.cap{position:absolute;inset:34px;border-radius:50%;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.2),transparent 58%),repeating-conic-gradient(#2a3b46 0 3deg,#17242d 3deg 6deg);
+  box-shadow:0 10px 20px rgba(0,0,0,.6),0 0 0 7px var(--face-deep),0 0 0 8px rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07)}
+.cap::after{content:"";position:absolute;inset:15px;border-radius:50%;background:radial-gradient(circle at 50% 25%,#465a66,#17242d 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.5)}
+.pointer{position:absolute;left:50%;top:5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;z-index:1;
+  background:var(--acc);box-shadow:0 0 8px var(--acc);transform-origin:50% 56px;transition:transform .12s}
+.vol-ctl{display:flex;align-items:center;gap:10px}
+.stp{width:38px;height:38px;border-radius:50%;border:1px solid var(--face-edge);cursor:pointer;font:400 22px/1 var(--sans);color:var(--txt);
+  background:radial-gradient(circle at 50% 30%,#2e4654,#122029 75%);box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+.stp:active{transform:translateY(1px);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.vfd{min-width:96px;height:38px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px}
+.vfd small{font:600 9px/1 var(--sans);letter-spacing:.18em;color:var(--acc-dim)}
+.vfd b{font:500 22px/1 var(--mono);color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.6);min-width:2ch;text-align:right}
+
+.pwr{display:flex;flex-direction:column;align-items:center;gap:12px}
+.power{width:84px;height:84px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#7d96a3;
+  background:radial-gradient(circle at 50% 28%,#3a5361,#122029 72%);transition:color .25s,box-shadow .25s;
+  box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(255,255,255,.2),0 10px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+.power svg{width:32px;height:32px}
+.power:active{transform:translateY(1px)}
+.power.on{color:var(--green);box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(54,245,138,.8),0 0 26px rgba(54,245,138,.45),0 10px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+.power.on svg{filter:drop-shadow(0 0 6px rgba(54,245,138,.9))}
+.power.wait{color:var(--yellow);animation:wait 1s infinite}
+.power.wait svg{filter:drop-shadow(0 0 6px rgba(255,210,63,.8))}
+.power.lock{color:var(--red)}
+@keyframes wait{50%{box-shadow:0 0 0 6px var(--face-deep),0 0 0 7px rgba(255,210,63,.85),0 0 22px rgba(255,210,63,.4),0 10px 20px rgba(0,0,0,.55)}}
+.pwr-lbl{font:700 10px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--mut)}
+
+.meters{display:grid;gap:10px;margin-bottom:16px;padding:14px 14px 10px;border-radius:10px}
+.meter{display:grid;grid-template-columns:42px 1fr 70px;align-items:center;gap:10px}
+.meter>small{font:700 9px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-mut)}
+.bar{position:relative;height:12px;border-radius:2px;overflow:hidden;background:linear-gradient(90deg,#1fd16f 0%,#8fe22d 55%,#ffcf33 76%,#ff4b3a 100%)}
+.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,var(--ink) 5px 7px);z-index:2}
+.bar .mask{position:absolute;top:0;bottom:0;right:0;width:100%;background:rgba(3,17,26,.9);transition:width .3s linear}
+.bar .lim{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff;z-index:3;display:none}
+.m-val{font:500 15px/1 var(--mono);text-align:right;color:var(--acc);text-shadow:0 0 6px rgba(92,202,246,.45)}
+.m-val em{font-style:normal;font-size:10px;color:var(--acc-dim);margin-left:3px}
+.scale{display:grid;grid-template-columns:42px 1fr 70px;gap:10px}
+.scale div{position:relative;height:12px;font:500 9px/12px var(--mono);color:#557a8c}
+.scale span{position:absolute;transform:translateX(-50%)}
+
+.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ro{padding:9px 12px;border-radius:9px}
+.ro small{display:block;margin-bottom:7px;font:700 9px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-mut)}
+.ro b{font:500 18px/1 var(--mono);color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.4);white-space:nowrap}
+.ro b em{font-style:normal;font-size:11px;color:var(--acc-dim);margin-left:3px}
+.ro.hot b{color:var(--red);text-shadow:0 0 8px rgba(255,69,69,.5)}
+.ro.off b{color:#3d5e6e;text-shadow:none}
+
+.module.locked .knob,.module.locked button{pointer-events:none}
+.module.locked{opacity:.45}
+/* enceintes non connectées : volume inactif (le DAC reste à 0, l'ampli refuse) */
+.module.standby .knob,.module.standby .stp{pointer-events:none;opacity:.4}
+
+/* ---------- Réglages ---------- */
+.settings{margin-top:16px;padding:6px 20px 20px}
+.settings>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;
+  font:600 12px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--mut)}
+.settings>summary::-webkit-details-marker{display:none}
+.settings>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s}
+.settings[open]>summary::after{transform:rotate(-135deg)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:6px}
+.sgroup{padding:14px 16px;border-radius:12px;background:rgba(3,17,26,.32);border:1px solid rgba(0,0,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.sgroup h3{margin:0 0 6px;font:700 10px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#bfe8fb}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0}
+.row label{color:var(--txt)}
+.tog{position:relative;width:46px;height:26px;flex:none;border-radius:13px;border:1px solid var(--face-edge);background:var(--ink);cursor:pointer;transition:background .2s,border-color .2s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 50% 30%,#8aa3b0,#3b5260);transition:transform .2s,background .2s}
+.tog[aria-checked=true]{background:rgba(92,202,246,.3);border-color:var(--acc)}
+.tog[aria-checked=true]::after{transform:translateX(20px);background:radial-gradient(circle at 50% 30%,#e3f6ff,var(--acc));box-shadow:0 0 8px rgba(92,202,246,.7)}
+.tog:disabled{opacity:.45;cursor:default}
+.num{display:flex;align-items:center;gap:6px}
+.num button{width:30px;height:30px;border-radius:8px;border:1px solid var(--face-edge);background:#122029;cursor:pointer;font-size:16px}
+.num input{width:66px;height:30px;border-radius:8px;border:1px solid var(--face-edge);background:var(--ink);color:var(--acc);text-align:center;font:500 15px var(--mono)}
+.num input:focus{outline:none;border-color:var(--acc)}
+.num em{font-style:normal;font-size:11px;color:var(--mut);min-width:18px}
+.pend{opacity:.55}
+.save{display:flex;justify-content:flex-end;margin-top:16px}
+.btn{height:40px;padding:0 20px;border-radius:10px;border:1px solid #7fd6fa;cursor:pointer;
+  background:linear-gradient(180deg,#3596c6,#1f6f95);color:#fff;font-weight:600;letter-spacing:.06em;
+  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active{transform:translateY(1px)}
+
+/* ---------- Pied de page ---------- */
+footer{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:center;font:500 11px/1.6 var(--sans);letter-spacing:.06em;color:var(--ink-mut)}
+footer b{color:#d3e6ef;font-weight:600}
+footer a{color:var(--acc);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+/* ---------- Notifications ---------- */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:9;max-width:min(92vw,460px);padding:12px 18px;border-radius:12px;
+  background:#0b2734;border:1px solid #17506b;box-shadow:0 12px 30px rgba(0,0,0,.6);transform:translate(-50%,160%);visibility:hidden;transition:transform .3s,visibility 0s .3s;font-weight:500}
+#toast.show{transform:translate(-50%,0);visibility:visible;transition:transform .3s}
+#toast.err{border-color:rgba(255,69,69,.6)}
+#toast.ok{border-color:rgba(54,245,138,.5)}
+#toast small{display:block;color:var(--mut);font-weight:400;margin-top:2px}
+
+@media (max-width:760px){
+  .channels,.amps{grid-template-columns:minmax(0,1fr)}
+  .amps{gap:6px}
+  .amp{padding:8px 12px}
+  .lamps{display:none}
+  .knob{width:170px;height:170px}
+  .cap{inset:30px}
+  .pointer{transform-origin:50% 50px}
+  .power{width:74px;height:74px}
+}
+@media (max-width:420px){
+  .wrap{padding:0 10px}
+  .module{padding:16px 12px 16px}
+  .mod-head{padding:0 18px 12px}
+  .leds{gap:9px}
+  .led{letter-spacing:.1em}
+  .mod-title span{display:none}
+  .mod-main{gap:6px}
+  .knob{width:150px;height:150px}
+  .cap{inset:26px}
+  .pointer{transform-origin:50% 44px;height:16px}
+  .ro{padding:8px}
+  .ro b{font-size:15px}
+  .alert{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- Préampli Rotel ---------- */
+.vfd2{display:flex;align-items:center;gap:18px;padding:16px 20px;margin-bottom:14px}
+.screen{flex:1;min-width:0;padding:14px 18px;border-radius:10px;overflow:hidden}
+.screen div{font:500 clamp(14px,2.6vw,24px)/1.35 var(--mono);letter-spacing:.12em;white-space:pre;color:var(--acc);
+  text-shadow:0 0 10px rgba(92,202,246,.65);overflow:hidden;text-overflow:clip}
+.screen.off div{color:#1d4a5e;text-shadow:none}
+.rmain{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.rpanel{padding:18px 20px 20px}
+.rpanel h3{margin:0 0 12px;font:700 10px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#bfe8fb}
+.vol-wrap{display:flex;align-items:center;justify-content:space-around;gap:16px;flex-wrap:wrap}
+.btns{display:flex;flex-direction:column;align-items:center;gap:18px}
+.mute{width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#7d96a3;
+  background:radial-gradient(circle at 50% 28%,#3a5361,#122029 72%);
+  box-shadow:0 0 0 5px var(--face-deep),0 0 0 6px rgba(255,255,255,.2),0 8px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+.mute svg{width:26px;height:26px}
+.mute.on{color:var(--red);box-shadow:0 0 0 5px var(--face-deep),0 0 0 6px rgba(255,69,69,.8),0 0 22px rgba(255,69,69,.4),0 8px 16px rgba(0,0,0,.5)}
+.srcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.src{height:46px;padding:0 10px;border-radius:10px;cursor:pointer;font:600 13px/1.1 var(--sans);letter-spacing:.04em;color:var(--txt);
+  border:1px solid rgba(0,0,0,.3);background:rgba(3,17,26,.38);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src small{display:block;font:500 9px/1.3 var(--mono);color:var(--ink-mut);letter-spacing:.06em}
+.src:hover{border-color:rgba(255,255,255,.3)}
+.src.on{border-color:var(--acc);background:rgba(92,202,246,.22);box-shadow:0 0 12px rgba(92,202,246,.35)}
+.src.pend{opacity:.55}
+.tks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 8px;justify-items:center}
+.tk{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.tk .nm{font:700 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#bfe8fb}
+.mk{position:relative;width:112px;height:112px;touch-action:none;cursor:grab;border-radius:50%;outline:none}
+.mk:active{cursor:grabbing}
+.mk:focus-visible{box-shadow:0 0 0 2px rgba(92,202,246,.85)}
+.mk svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mk .track{fill:none;stroke:var(--ink);stroke-width:8;stroke-linecap:round}
+.mk .arc{fill:none;stroke:var(--acc);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(92,202,246,.8))}
+.mk .tick{stroke:rgba(255,255,255,.3);stroke-width:1.6;stroke-linecap:round}
+.mk .tick.big{stroke:rgba(255,255,255,.8);stroke-width:2}
+.mk .cap{inset:21px;box-shadow:0 7px 14px rgba(0,0,0,.6),0 0 0 5px var(--face-deep),0 0 0 6px rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07)}
+.mk .cap::after{inset:11px}
+.mk .pointer{top:4px;height:15px;width:3px;margin-left:-1.5px;transform-origin:50% 31px}
+.mk.unk .pointer{background:#3d5e6e;box-shadow:none}
+.tk .vc{display:flex;align-items:center;gap:6px}
+.tk .vc button{width:28px;height:28px;border-radius:50%;border:1px solid var(--face-edge);cursor:pointer;font:400 17px/1 var(--sans);color:var(--txt);
+  background:radial-gradient(circle at 50% 30%,#2e4654,#122029 75%);box-shadow:0 3px 7px rgba(0,0,0,.45)}
+.tk .vc button:active{transform:translateY(1px)}
+.tk .vc b{min-width:48px;height:28px;border-radius:7px;display:grid;place-items:center;font:500 16px/1 var(--mono);color:var(--acc);text-shadow:0 0 6px rgba(92,202,246,.45)}
+.tk .vc b.busy{animation:blink .8s infinite}
+.tknote{margin:16px 0 0;font-size:12px;opacity:.75}
+.chip{height:34px;min-width:34px;padding:0 10px;border-radius:8px;border:1px solid var(--face-edge);background:#122029;cursor:pointer;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 12px/1 var(--sans);letter-spacing:.06em}
+.chip:active,.src:active{transform:translateY(1px)}
+.chip.on{border-color:var(--acc);background:rgba(92,202,246,.22)}
+.z2{grid-column:1/-1}
+.z2row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.z2ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.z2vol{display:inline-flex;gap:6px;align-items:center}
+.z2vol b{min-width:52px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font:500 18px/1 var(--mono);color:var(--acc)}
+.z2note{margin:12px 0 0;font-size:12px;opacity:.75}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.trans{flex:none;width:178px;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.trans b{overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.trans.on{border-color:rgba(92,202,246,.55)}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+.row2 span{color:var(--mut);font-size:13px}
+.dis{opacity:.45;pointer-events:none}
+@media (max-width:760px){.rmain{grid-template-columns:minmax(0,1fr)}.vfd2{flex-wrap:wrap}.vfd2 .screen{flex-basis:100%}.trans{width:100%}.vfd2 .lamps{display:none}.tks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><a class="logo" href="/" style="text-decoration:none">PPA<b>1200</b></a><span class="sub">Préampli Rotel</span></div>
+    <div class="pills">
+      <span class="pill" id="pRot"><i></i>RSP-1068</span>
+      <span class="pill" id="pMqtt"><i></i>MQTT</span>
+      <span class="pill" id="pWifi"><span class="bars"><span></span><span></span><span></span><span></span></span><span id="rssi">WiFi</span></span>
+    </div>
+  </header>
+
+  <nav class="amps" id="amps" aria-label="Appareils"></nav>
+
+  <div class="panel vfd2">
+    <div class="screen inset off" id="screen"><div id="l1"> </div><div id="l2"> </div></div>
+    <div class="ro inset trans" id="transBox" title="Réglage affiché quelques secondes par le préampli (délai, zone 2…)"><small>Réglage</small><b id="iTrans">—</b></div>
+    <div class="lamps">
+      <span class="lamp" id="lMute" style="--c:var(--red)"><i></i>Mute</span>
+      <span class="lamp" id="lDig"><i></i><b id="rate">—</b></span>
+    </div>
+  </div>
+
+  <div class="banner" id="banner"><i></i><span id="bannerTxt"></span></div>
+
+  <div class="rmain" id="main">
+    <section class="panel rpanel">
+      <span class="screw l"></span><span class="screw r"></span>
+      <h3>Volume</h3>
+      <div class="vol-wrap">
+        <div class="vol">
+          <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Volume du préampli" aria-valuemin="0" aria-valuemax="96">
+            <svg viewBox="0 0 200 200" aria-hidden="true" id="knobSvg"></svg>
+            <div class="cap"><i class="pointer" id="pointer"></i></div>
+          </div>
+          <div class="vol-ctl">
+            <button class="stp" type="button" data-d="-1" aria-label="Baisser le volume">−</button>
+            <div class="vfd inset"><small>VOL</small><b id="vv">--</b></div>
+            <button class="stp" type="button" data-d="1" aria-label="Monter le volume">+</button>
+          </div>
+        </div>
+        <div class="btns">
+          <div class="pwr"><button class="power" id="power" type="button" aria-pressed="false" aria-label="Marche / veille du préampli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button><span class="pwr-lbl" id="pwrLbl">Power</span></div>
+          <div class="pwr"><button class="mute" id="mute" type="button" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/></svg></button><span class="pwr-lbl">Mute</span></div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="ro inset"><small>Mode</small><b id="iMode">—</b></div>
+        <div class="ro inset"><small>Fréquence</small><b id="iRate">—</b></div>
+      </div>
+    </section>
+
+    <section class="panel rpanel">
+      <span class="screw l"></span><span class="screw r"></span>
+      <h3>Entrée</h3>
+      <div class="srcs" id="srcs"></div>
+      <div class="row2">
+        <span>Noms appris sur l'afficheur du préampli.</span>
+        <button class="chip" id="scan" type="button">Apprendre les noms</button>
+      </div>
+      <div class="row2" style="margin-top:8px">
+        <span>Apprentissage automatique au démarrage (entrées inconnues seulement)</span>
+        <button class="tog" id="autoScan" type="button" role="switch" aria-checked="false" aria-label="Apprentissage automatique"></button>
+      </div>
+    </section>
+  </div>
+
+  <div class="rmain">
+    <section class="panel rpanel" id="levels">
+      <span class="screw l"></span><span class="screw r"></span>
+      <h3>Tonalité et niveaux</h3>
+      <div class="tks">
+        <div class="tk" data-k="bass" data-l="Basses"></div>
+        <div class="tk" data-k="treble" data-l="Aigus"></div>
+        <div class="tk" data-k="sub" data-l="Caisson"></div>
+        <div class="tk" data-k="center" data-l="Centre"></div>
+      </div>
+      <p class="tknote">Tourner le bouton (souris, doigt, molette ou flèches) : la valeur est envoyée au relâchement ; double-clic au centre pour revenir à 0. Basses et aigus repartent de 0 à chaque changement d'entrée ; caisson et centre sont relus sur l'afficheur à chaque pas.</p>
+    </section>
+
+    <section class="panel rpanel">
+      <span class="screw l"></span><span class="screw r"></span>
+      <h3>Mode d'écoute</h3>
+      <div class="chips" id="modes">
+        <button class="chip" type="button" data-c="STEREO">Stéréo</button>
+        <button class="chip" type="button" data-c="DSP_MUSIC">DSP Music</button>
+        <button class="chip" type="button" data-c="PRO_LOGIC">Pro Logic</button>
+        <button class="chip" type="button" data-c="PLII_CINEMA">PLII Cinéma</button>
+        <button class="chip" type="button" data-c="PLII_MUSIC">PLII Musique</button>
+        <button class="chip" type="button" data-c="NEO6_CINEMA">Neo:6 Cinéma</button>
+        <button class="chip" type="button" data-c="NEO6_MUSIC">Neo:6 Musique</button>
+        <button class="chip" type="button" data-c="SURROUND_NEXT">Mode suivant</button>
+      </div>
+      <h3 style="margin-top:20px">Divers</h3>
+      <div class="chips">
+        <button class="chip" type="button" data-c="DIGITAL_IN">Entrée numérique</button>
+        <button class="chip" type="button" data-c="DISPLAY_TOGGLE">Afficheur</button>
+      </div>
+    </section>
+
+    <section class="panel rpanel z2" id="zone2">
+      <span class="screw l"></span><span class="screw r"></span>
+      <h3>Zone 2</h3>
+      <div class="z2row">
+        <div class="z2ctl">
+          <button class="chip" type="button" id="z2on" data-c="ZONE2_POWER_ON">Marche</button>
+          <button class="chip" type="button" id="z2off" data-c="ZONE2_POWER_OFF">Arrêt</button>
+          <span class="z2vol"><button class="chip" type="button" data-c="ZONE2_VOL_DOWN" aria-label="Volume zone 2 moins">−</button><b class="inset" id="z2v">—</b><button class="chip" type="button" data-c="ZONE2_VOL_UP" aria-label="Volume zone 2 plus">+</button></span>
+          <button class="chip" type="button" data-c="ZONE2_MUTE">Mute</button>
+        </div>
+        <div class="chips" id="z2src"></div>
+      </div>
+      <p class="z2note">Le préampli n'indique ni la marche ni le mute de la zone 2 : seuls l'entrée et le volume sont relus sur son afficheur, au moment où on les change.</p>
+    </section>
+  </div>
+
+  <footer>
+    <span>Port <b id="fPort">—</b></span>
+    <span>Raspberry <b id="fVer">—</b></span>
+    <span><b id="fIp">—</b></span>
+    <a href="/">Amplis</a>
+    <a href="/settings">Réglages &amp; MQTT</a>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let R = null, VMAX = 96, timer = 0, fast = 0, pollSeq = 0;
+let pending = {};             // clé -> {v, t} : valeur envoyée, en attente de l'afficheur
+
+/* ---------- Bouton de volume ---------- */
+const ARC0 = -135, ARC1 = 135;
+const pt = (r, a) => { const t = a * Math.PI / 180; return [100 + r * Math.sin(t), 100 - r * Math.cos(t)]; };
+const ang = v => ARC0 + (v / VMAX) * (ARC1 - ARC0);
+function buildKnob() {
+  const [x0, y0] = pt(84, ARC0), [x1, y1] = pt(84, ARC1), arc = `M${x0.toFixed(2)} ${y0.toFixed(2)}A84 84 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  let t = "";
+  for (let i = 0; i <= VMAX; i += 6) {
+    const a = ang(i), big = i % 24 === 0, [a0, b0] = pt(big ? 93 : 94, a), [a1, b1] = pt(99, a);
+    t += `<line class="tick${big ? " big" : ""}" x1="${a0.toFixed(1)}" y1="${b0.toFixed(1)}" x2="${a1.toFixed(1)}" y2="${b1.toFixed(1)}"/>`;
+  }
+  $("#knobSvg").innerHTML = t + `<path class="track" d="${arc}" pathLength="100"/><path class="level" id="lvl" d="${arc}" pathLength="100" stroke-dasharray="0 100"/>`;
+}
+const val = k => k in pending ? pending[k].v : R && R[k];
+
+/* ---------- Commandes ---------- */
+async function cmd(c, v = "", key) {
+  if (key) pending[key] = {v, t: Date.now()};
+  render();
+  try {
+    const r = await fetch("/api/rotel", {method: "POST", headers: {"X-PPA": "1", "Content-Type": "application/x-www-form-urlencoded"},
+      body: "c=" + encodeURIComponent(c) + "&v=" + encodeURIComponent(v)});
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      if (key) delete pending[key];
+      toast(j.err || "Commande refusée", "", "err");
+    }
+  } catch (e) {
+    if (key) delete pending[key];
+    toast("Raspberry injoignable", "", "err");
+  }
+  fast = 6;
+  poll();
+}
+const thr = {timer: 0, v: null, sent: null};
+function volSoon(v) {
+  pending.volume = {v, t: Date.now()};
+  render();
+  thr.v = v;
+  if (thr.timer) return;
+  const flush = () => {
+    if (thr.v !== thr.sent) { thr.sent = thr.v; cmd("volume", thr.v, "volume"); }
+    thr.timer = setTimeout(() => { thr.timer = 0; if (thr.v !== thr.sent) flush(); }, 200);
+  };
+  flush();
+}
+
+function wire() {
+  const knob = $("#knob"), clamp = v => Math.max(0, Math.min(VMAX, v));
+  const fromPointer = e => {
+    const r = knob.getBoundingClientRect();
+    const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
+    return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
+  };
+  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); volSoon(fromPointer(e)); };
+  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val("volume")) volSoon(v); } };
+  knob.onwheel = e => { e.preventDefault(); volSoon(clamp((val("volume") || 0) + (e.deltaY < 0 ? 1 : -1))); };
+  knob.onkeydown = e => {
+    const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
+    if (d) { e.preventDefault(); volSoon(clamp((val("volume") || 0) + d)); }
+  };
+  $$(".stp").forEach(b => b.onclick = () => volSoon(clamp((val("volume") || 0) + +b.dataset.d)));
+  $("#power").onclick = () => {
+    if (R && R.online) { if (confirm("Mettre le préampli en veille ?")) cmd("power", "OFF"); }
+    else cmd("power", "ON");
+  };
+  $("#mute").onclick = () => cmd("mute", val("muted") ? "OFF" : "ON", "muted");
+  $$(".chip[data-c]").forEach(b => b.onclick = () => cmd(b.dataset.c));
+  $$(".tk").forEach(wireTk);
+  $("#scan").onclick = () => {
+    if (confirm("Apprendre les noms des entrées ?\nLe préampli passe sur chaque entrée (environ 20 s), puis revient sur l'entrée actuelle.")) cmd("SOURCE_SCAN");
+  };
+  $("#autoScan").onclick = () => cmd("auto_scan", R && R.auto_scan ? 0 : 1);
+}
+
+/* ---------- Onglets (amplis + préampli) ---------- */
+function renderNav(d) {
+  const shown = (d.amps || []).filter(a => a.known || a.present);
+  const nav = $("#amps");
+  const cls = a => !a.present ? "bad" : !a.online ? "bad" : a.ready ? "ok" : "warn";
+  const st = a => !a.present ? "non branché" : !a.online ? "pas de réponse" : (a.s.p1 || a.s.p2 ? "allumé" : "en veille");
+  nav.innerHTML = shown.map(a => `<a class="amp ${cls(a)}" href="/#${a.id}" style="text-decoration:none;color:inherit"><i></i><span class="an"><b>${esc(a.name)}</b><small>${st(a)}</small></span></a>`).join("")
+    + `<a class="amp sel ${d.online ? "ok" : d.present ? "warn" : "bad"}" href="/rotel" aria-current="page" style="text-decoration:none;color:inherit"><i></i><span class="an"><b>Rotel RSP-1068</b><small>${d.online ? esc(d.source || "—") + (d.muted ? " · mute" : " · vol " + d.volume) : d.present ? "en veille" : "non branché"}</small></span></a>`;
+}
+
+/* ---------- Rendu ---------- */
+/* ---------- Boutons rotatifs de tonalité (bipolaires, 0 en haut) ---------- */
+const TK_KIND = {bass: "tone", treble: "tone", sub: "level", center: "level"};
+const tkLim = k => (R && R.limits && R.limits[TK_KIND[k]]) || (TK_KIND[k] === "tone" ? [-6, 6] : [-10, 10]);
+const tkAng = (k, v) => v / tkLim(k)[1] * 135;
+const drag = {}, tkTimer = {};     // valeur en cours de réglage (pas encore envoyée)
+const tval = k => k in drag ? drag[k] : val(k);
+function buildTk(el) {
+  const k = el.dataset.k, [lo, hi] = tkLim(k);
+  const p = (r, a) => { const t = a * Math.PI / 180; return [60 + r * Math.sin(t), 60 - r * Math.cos(t)]; };
+  let t = "";
+  for (let i = lo; i <= hi; i++) {
+    const a = tkAng(k, i), big = i === 0 || i === lo || i === hi, [a0, b0] = p(big ? 53 : 54.5, a), [a1, b1] = p(59, a);
+    t += `<line class="tick${big ? " big" : ""}" x1="${a0.toFixed(1)}" y1="${b0.toFixed(1)}" x2="${a1.toFixed(1)}" y2="${b1.toFixed(1)}"/>`;
+  }
+  const [x0, y0] = p(47, -135), [x1, y1] = p(47, 135);
+  el.innerHTML = `<span class="nm">${el.dataset.l}</span>
+    <div class="mk unk" role="slider" tabindex="0" aria-label="${el.dataset.l}" aria-valuemin="${lo}" aria-valuemax="${hi}">
+      <svg viewBox="0 0 120 120" aria-hidden="true">${t}<path class="track" d="M${x0.toFixed(2)} ${y0.toFixed(2)}A47 47 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}"/><path class="arc" d=""/></svg>
+      <div class="cap"><i class="pointer"></i></div>
+    </div>
+    <div class="vc"><button type="button" data-d="-1" aria-label="${el.dataset.l} moins">−</button><b class="inset">—</b><button type="button" data-d="1" aria-label="${el.dataset.l} plus">+</button></div>`;
+}
+function setLevel(k) {
+  const el = $(`.tk[data-k="${k}"]`), mk = $(".mk", el), v = tval(k), known = typeof v === "number";
+  const a = known ? tkAng(k, v) : 0;
+  $(".pointer", mk).style.transform = `rotate(${a}deg)`;
+  const p = ang => { const t = ang * Math.PI / 180; return [60 + 47 * Math.sin(t), 60 - 47 * Math.cos(t)]; };
+  const [x0, y0] = p(0), [x1, y1] = p(a);
+  $(".arc", mk).setAttribute("d", known && v ? `M${x0} ${y0}A47 47 0 0 ${a > 0 ? 1 : 0} ${x1.toFixed(2)} ${y1.toFixed(2)}` : "");
+  mk.classList.toggle("unk", !known);
+  mk.setAttribute("aria-valuenow", known ? v : "");
+  const b = $(".vc b", el);
+  b.textContent = known ? (v > 0 ? "+" + v : String(v)) : "—";
+  b.classList.toggle("busy", !!(R && R.adjusting) || k in pending || k in drag);
+}
+function tkCommit(k) {
+  clearTimeout(tkTimer[k]);
+  if (!(k in drag)) return;
+  const v = drag[k];
+  delete drag[k];
+  if (v !== val(k)) cmd(k, v, k); else render();
+}
+function tkSet(k, v, delay) {          // aperçu immédiat, envoi au relâchement ou après une pause
+  const [lo, hi] = tkLim(k);
+  drag[k] = Math.max(lo, Math.min(hi, v));
+  setLevel(k);
+  clearTimeout(tkTimer[k]);
+  if (delay) tkTimer[k] = setTimeout(() => tkCommit(k), delay);
+}
+function wireTk(el) {
+  const k = el.dataset.k, mk = $(".mk", el), hi = () => tkLim(k)[1];
+  const fromPointer = e => {
+    const r = mk.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = (r.top + r.height / 2) - e.clientY;
+    if (Math.hypot(dx, dy) < r.width * 0.22) return null;      // centre : angle sans signification
+    const a = Math.atan2(dx, dy) * 180 / Math.PI;
+    return Math.round(Math.max(-135, Math.min(135, a)) / 135 * hi());
+  };
+  const cur = () => { const v = tval(k); return typeof v === "number" ? v : 0; };
+  mk.onpointerdown = e => { mk.setPointerCapture(e.pointerId); const v = fromPointer(e); if (v !== null) tkSet(k, v); };
+  mk.onpointermove = e => { if (mk.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== null && v !== drag[k]) tkSet(k, v); } };
+  mk.onpointerup = mk.onpointercancel = () => tkCommit(k);
+  mk.onwheel = e => { e.preventDefault(); tkSet(k, cur() + (e.deltaY < 0 ? 1 : -1), 450); };
+  mk.onkeydown = e => {
+    const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key];
+    if (e.key === "Home" || e.key === "0") { e.preventDefault(); tkSet(k, 0, 450); }
+    else if (d) { e.preventDefault(); tkSet(k, cur() + d, 450); }
+  };
+  mk.ondblclick = e => { if (fromPointer(e) === null) tkSet(k, 0, 1); };   // double-clic au centre : retour à 0
+  $$(".vc button", el).forEach(b => b.onclick = () => {
+    const d = +b.dataset.d, v = tval(k);
+    if (typeof v !== "number") {               // caisson / centre pas encore lus : un pas relatif
+      cmd(k === "sub" ? "sub_step" : "center_step", d > 0 ? "UP" : "DOWN");
+      return;
+    }
+    tkSet(k, v + d, 450);
+  });
+}
+
+function render() {
+  if (!R) return;
+  const d = R, on = d.online;
+  const pad = s => (s || "").padEnd(21, " ").slice(0, 21);
+  $("#screen").classList.toggle("off", !on);
+  $("#l1").textContent = on ? pad(d.line1) : pad("");
+  $("#l2").textContent = on ? pad(d.line2) : pad("");
+  $("#lMute").classList.toggle("on", on && !!val("muted"));
+  $("#rate").textContent = on && d.rate ? d.rate : "—";
+  $("#lDig").classList.toggle("on", on && !!d.rate);
+
+  const v = val("volume") || 0;
+  $("#lvl").setAttribute("stroke-dasharray", `${(v / VMAX * 100).toFixed(2)} 100`);
+  $("#lvl").style.opacity = v > 0 ? 1 : 0;
+  $("#pointer").style.transform = `rotate(${ang(v)}deg)`;
+  $("#vv").textContent = on ? v : "--";
+  $("#knob").setAttribute("aria-valuenow", v);
+  const pw = $("#power");
+  pw.classList.toggle("on", on);
+  pw.setAttribute("aria-pressed", on);
+  $("#pwrLbl").textContent = on ? "Power" : d.present ? "Veille" : "Power";
+  $("#mute").classList.toggle("on", on && !!val("muted"));
+  $("#mute").setAttribute("aria-pressed", !!val("muted"));
+  $("#iMode").textContent = on && d.mode ? d.mode : "—";
+  $("#iRate").textContent = on && d.rate ? d.rate : "—";
+  $("#iTrans").textContent = on && d.transient ? d.transient : "—";
+  $("#transBox").classList.toggle("on", on && !!d.transient);
+
+  ["bass", "treble", "sub", "center"].forEach(setLevel);
+
+  const box = $("#srcs"), sig = d.sources.map(s => s.name).join("|");
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = d.sources.map(s => `<button class="src" type="button" data-n="${esc(s.name)}" data-i="${s.input}">${esc(s.name)}<small>${s.input}</small></button>`).join("");
+    $$(".src", box).forEach(b => b.onclick = () => cmd("source", b.dataset.n, "input:" + b.dataset.i));
+  }
+  const pendIn = Object.keys(pending).find(k => k.startsWith("input:"));
+  $$(".src", box).forEach(b => {
+    b.classList.toggle("on", on && (pendIn ? "input:" + b.dataset.i === pendIn : b.dataset.i === d.input));
+    b.classList.toggle("pend", "input:" + b.dataset.i === pendIn);
+  });
+  const z = d.zone2 || {}, zb = $("#z2src"), zsig = d.sources.map(s => s.name).join("|");
+  if (zb.dataset.sig !== zsig) {
+    zb.dataset.sig = zsig;
+    zb.innerHTML = d.sources.map(s => `<button class="chip" type="button" data-n="${esc(s.name)}" data-i="${s.input}">${esc(s.name)}</button>`).join("");
+    $$(".chip", zb).forEach(b => b.onclick = () => cmd("zone2_source", b.dataset.n));
+  }
+  $$(".chip", zb).forEach(b => b.classList.toggle("on", b.dataset.i === z.input));
+  $("#z2v").textContent = typeof z.volume === "number" ? z.volume : "—";
+  $("#z2on").classList.toggle("on", z.power === true);
+  $("#z2off").classList.toggle("on", z.power === false);
+  $("#scan").disabled = !on || d.scanning;
+  $("#scan").textContent = d.scanning ? "Apprentissage…" : "Apprendre les noms";
+  $("#autoScan").setAttribute("aria-checked", !!d.auto_scan);
+
+  // préampli en veille : seuls Power et la zone 2 restent utiles
+  $$(".rmain .rpanel").forEach(p => p.classList.toggle("dis", !on && !p.contains(pw) && p.id !== "zone2"));
+  $$("#knob,.stp,#mute,#modes,#levels").forEach(e => e.classList.toggle("dis", !on));
+
+  const ban = $("#banner");
+  ban.className = "banner" + (!d.known || !d.present ? " show bad" : !on ? " show" : "");
+  $("#bannerTxt").textContent = !d.known ? "Aucun préampli Rotel attribué : brancher son adaptateur USB-RS232 (détecté automatiquement s'il est allumé) ou choisir son port dans Réglages."
+    : !d.present ? `Adaptateur du préampli débranché (${d.port || "port USB"}).`
+    : "Préampli en veille ou éteint : le bouton Power l'allume.";
+}
+
+function apply(d) {
+  R = d;
+  const now = Date.now();
+  for (const k in pending) {
+    const p = pending[k];
+    const done = k.startsWith("input:") ? d.input === k.slice(6) : d[k] === p.v;
+    if (done || now - p.t > (k === "sub" || k === "center" ? 12000 : 5000)) delete pending[k];
+  }
+  renderNav(d);
+  const pill = (id, c) => { $(id).className = "pill " + c; };
+  pill("#pRot", d.online ? "ok" : d.present ? "warn" : "bad");
+  pill("#pMqtt", d.mqtt === 1 ? "ok" : d.mqtt === 0 ? "bad" : "");
+  $("#pMqtt").hidden = d.mqtt === -1;
+  $("#pWifi").hidden = typeof d.rssi !== "number";
+  const q = d.rssi > -55 ? 4 : d.rssi > -65 ? 3 : d.rssi > -75 ? 2 : 1;
+  $$("#pWifi .bars span").forEach((b, i) => b.classList.toggle("on", i < q));
+  $("#rssi").textContent = d.rssi + " dBm";
+  $("#fPort").textContent = d.port || "—";
+  $("#fVer").textContent = "v" + d.ver;
+  $("#fIp").textContent = d.host + ".local · " + d.ip;
+  render();
+}
+
+async function poll() {
+  const seq = ++pollSeq;
+  clearTimeout(timer);
+  try {
+    const r = await fetch("/api/rotel", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (seq !== pollSeq) return;
+    apply(d);
+  } catch (e) {
+    if (seq !== pollSeq) return;
+    $("#banner").className = "banner show bad";
+    $("#bannerTxt").textContent = "Raspberry injoignable : nouvelle tentative…";
+  }
+  timer = setTimeout(poll, fast > 0 ? (fast--, 300) : document.hidden ? 5000 : 900);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+let toastTimer = 0;
+function toast(title, detail, cls) {
+  const t = $("#toast");
+  t.className = "show " + (cls || "");
+  t.innerHTML = esc(title) + (detail ? "<small>" + esc(detail) + "</small>" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "", 4500);
+}
+
+buildKnob();
+$$(".tk").forEach(buildTk);
+wire();
+poll();
+</script>
+</body>
+</html>

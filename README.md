@@ -36,6 +36,15 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   - WiFi setup page with network scan and fallback access point;
   - RGB status LED;
   - OTA update of the ESP32.
+- **Optional Raspberry Pi bridge** ([`rpi_bridge/`](rpi_bridge/)) on the
+  Mega's USB port, which can run alongside the ESP32:
+  - up to 3 amps, each on its own USB port;
+  - the same web dashboard, Home Assistant via MQTT auto-discovery, Mega
+    firmware update from the browser (avrdude);
+  - control of a Rotel RSP-1068 preamp over RS232 (USB adapter): display,
+    volume, inputs with learned names, tone and level knobs, listening
+    modes, zone 2;
+  - restart and shutdown of the Raspberry Pi from the web page.
 
 ## Safety
 
@@ -91,6 +100,7 @@ with the amp off.
 | `platformio.ini`, `src/` | Arduino Mega 2560 firmware (PlatformIO, `STAGE_Control.ino` + modules) |
 | `lib/Nextion/` | ITEAD Nextion library (Serial2, faster touch-event loop, small accessors) |
 | `esp32_bridge/` | ESP32 / ESP32-S3 (including N16R8) WiFi bridge (PlatformIO project, see its README) |
+| `rpi_bridge/` | Raspberry Pi bridge over USB: Python service, web pages, systemd units, installer (see its README, in French) |
 | `Nextion/` | Nextion HMI project and compiled `.tft` |
 | `Docs/` | Datasheets (AD7545...), shield schematics, PPA 1200 manuals, pictures |
 | `3D Parts/` | Printable front panel parts |
@@ -119,6 +129,7 @@ Wiring (Mega side):
 | DC protection Ch1 / Ch2 (1 = OK) | 52 / 50 |
 | Nextion touchscreen | Serial2 (16 TX2 / 17 RX2), 115200 baud |
 | ESP32 bridge (optional) | Serial3 (14 TX3 / 15 RX3), 115200 baud – see [`esp32_bridge/README.md`](esp32_bridge/README.md) |
+| Raspberry Pi bridge (optional) | USB port (Serial), 115200 baud, same protocol – see [`rpi_bridge/README.md`](rpi_bridge/README.md) |
 
 ## To Do
 
@@ -143,6 +154,32 @@ Wiring (Mega side):
   - [X] Web interface and Home Assistant integration (ESP32 WiFi bridge)
 
 ## Changelog
+
+### v2.3.1
+
+Mega firmware 2.3.1; the ESP32 bridge is unchanged (2.2.1).
+
+- Volume sync (stereo mode) now also applies to remote volume commands
+  (web page, Home Assistant): the other channel follows by the same amount,
+  as with the +/- buttons on the touchscreen, and both channels ramp
+  together. Before, only the requested channel moved.
+
+### v2.3.0
+
+Mega firmware 2.3.0 and new Raspberry Pi bridge; the ESP32 bridge is
+unchanged (2.2.1).
+
+- **Fix:** firmware 2.0.0 to 2.2.0 rejected every command received from a
+  bridge (frame check off by one character), so the ESP32 dashboard and Home
+  Assistant could show the amp but not control it. Commands now work.
+- Second remote link on the USB port (Serial), served in parallel with the
+  ESP32 on Serial3: one transmit buffer, command queue and clip latch per
+  link. Status lines carry the link number (`ln=`). With a computer on the
+  USB port, the serial monitor shows these protocol lines.
+- New Raspberry Pi bridge (`rpi_bridge/`): see the Features section and its
+  README. The CH340 USB chip resets the Mega the first time the port is
+  opened after the Pi starts; the service then keeps DTR high, so restarting
+  the service does not reset the amp.
 
 ### v2.2.1
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Extinction du Raspberry demandé depuis la page PPA1200
+
+[Path]
+# Fichier déposé par ppa1200d (/run est vidé à chaque démarrage)
+PathExists=/run/ppa1200/poweroff
+
+[Install]
+WantedBy=multi-user.target
