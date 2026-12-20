@@ -1,4 +1,4 @@
-# PPA1200 – ESP32 bridge (web interface + MQTT / Home Assistant)
+# Stage Control – ESP32 bridge for the PPA1200 (web interface + MQTT / Home Assistant)
 
 An ESP32 connected to **Serial3** of the Arduino Mega adds network control to
 the amplifier. The Nextion touchscreen keeps working as before.
@@ -8,7 +8,7 @@ for the ESP32: the amp works the same when the bridge is absent, unpowered
 or disconnected. When the link drops, the web page shows a banner and the
 LED blinks orange, but the amp keeps running from its touchscreen.
 
-- Web dashboard served by the ESP32, styled after the Stage Accompany blue
+- **Stage Control** web dashboard served by the ESP32, styled after the Stage Accompany blue
   front panel, with live meters, volume knobs and settings. In **bridge** mode the two channel modules merge into
   a single one, as soon as the amp switches, whether from the touchscreen,
   the web page or Home Assistant.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#051720">
-<title>PPA1200 · Mise à jour du Mega</title>
+<title>Stage Control · Mise à jour du Mega</title>
 <style>
 :root{--bg:#051720;--txt:#e6f1f6;--mut:#b3cfdc;--faint:#86aec1;--ink:#03111a;--ink-mut:#86a8b8;--acc:#5ccaf6;--acc-dim:#3a85a8;--lnk:#cdeffd;--face:linear-gradient(180deg,#23739b 0%,#1c6185 52%,#16506d 100%);--face-edge:#0a3044;--green:#36f58a;--red:#ff4545;--yellow:#ffd23f;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
@@ -14,8 +14,8 @@ html{background:var(--bg)}
 body{margin:0;min-height:100vh;color:var(--txt);font:14px/1.5 var(--sans);background:radial-gradient(900px 480px at 50% -200px,#14506d 0%,transparent 72%),var(--bg)}
 button,input{font:inherit;color:inherit}
 .wrap{max-width:600px;margin:0 auto;padding:0 14px 32px}
-.top{display:flex;align-items:baseline;justify-content:space-between;padding:22px 4px 16px}
-.logo{font:300 22px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa;text-decoration:none}
+.top{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;padding:22px 4px 16px}
+.logo{font:300 22px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa;text-decoration:none;white-space:nowrap}
 .logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
 .sub{font:600 10px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--ink-mut)}
 .panel{padding:20px;border-radius:16px;border:1px solid var(--face-edge);
@@ -50,9 +50,9 @@ pre{margin:14px 0 0;padding:12px;max-height:280px;overflow:auto;border-radius:10
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a class="logo" href="/">PPA<b>1200</b></a><span class="sub">Mise à jour du Mega</span></header>
+  <header class="top"><a class="logo" href="/">STAGE <b>CONTROL</b></a><span class="sub">Mise à jour du Mega</span></header>
   <section class="panel">
-    <h2>Firmware de l'Arduino Mega</h2>
+    <h2>Firmware de l'Arduino Mega (ampli PPA1200)</h2>
     <p>Fichier <code>firmware.hex</code> du projet Mega (<code>.pio/build/megaatmega2560/</code>) ou <code>PPA1200MegaControl-mega2560-vX.Y.Z.hex</code> d'une release GitHub. Le Raspberry le programme par le port USB (avrdude). L'ampli doit être éteint : le Mega redémarre à la fin, avec ses réglages (EEPROM conservée).</p>
     <div class="amps" id="amps"></div>
     <label class="drop" id="drop"><b id="fname">Choisir un fichier .hex</b>ou le déposer ici<input type="file" id="file" accept=".hex"></label>

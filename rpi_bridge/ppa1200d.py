@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PPA1200 Raspberry bridge
+"""Stage Control : passerelle Raspberry Pi (amplis PPA1200 + préampli Rotel RSP-1068)
 
 Jusqu'à 3 Arduino Mega (STAGE_Control >= 2.3.0) branchés en USB sur un
 Raspberry Pi, pilotés en parallèle, et un préampli Rotel RSP-1068 (RS232
@@ -946,7 +946,7 @@ def load_pages():
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "PPA1200-RPi/" + VERSION
+    server_version = "StageControl/" + VERSION
     timeout = 60             # connexion inactive (keep-alive) fermée au bout de 60 s
     bridge = None
     pages = {}
@@ -989,7 +989,7 @@ class Handler(BaseHTTPRequestHandler):
             if ok_user and ok_pass:
                 return True
         self._send(401, "Authentification requise", "text/plain; charset=utf-8",
-                   {"WWW-Authenticate": 'Basic realm="PPA1200", charset="UTF-8"'})
+                   {"WWW-Authenticate": 'Basic realm="Stage Control", charset="UTF-8"'})
         return False
 
     def _amp(self, q):
@@ -1259,7 +1259,7 @@ def main():
     bridge = Bridge()
     Handler.bridge = bridge
     Handler.pages = load_pages()
-    log(f"PPA1200 Raspberry bridge {VERSION}, configuration {CONFIG_PATH}")
+    log(f"Stage Control {VERSION} (passerelle Raspberry), configuration {CONFIG_PATH}")
     bridge.mqtt.configure()
     threading.Thread(target=bridge.run_scanner, name="scanner", daemon=True).start()
     port = int(bridge.cfg["web"]["port"])
