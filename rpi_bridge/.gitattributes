@@ -1,0 +1,2 @@
+# Fichiers utilisés sur le Raspberry Pi : toujours en LF (install.sh, unités systemd)
+* text=auto eol=lf

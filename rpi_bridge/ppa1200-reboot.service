@@ -1,0 +1,7 @@
+[Unit]
+Description=Redémarrage du Raspberry demandé depuis la page PPA1200
+
+[Service]
+Type=oneshot
+ExecStartPre=-/bin/rm -f /run/ppa1200/reboot
+ExecStart=/bin/systemctl --no-block reboot

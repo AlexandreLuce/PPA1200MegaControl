@@ -32,9 +32,24 @@ void Vmin2PopCallback(void *)  { stereoVolume(false, 1); }
 void VplusPopCallback(void *)  { stereoVolume(true, 0); }   // pont : 2 canaux
 void VminPopCallback(void *)   { stereoVolume(false, 0); }
 
-// Volume absolu (commande distante) ; faux si le canal est éteint
+// Volume absolu (commande distante) ; faux si le canal est éteint.
+// Synchro active en stéréo : l'autre canal suit du même écart, comme
+// avec les boutons +/- de l'écran (stereoVolume), les deux en même temps.
 bool setUserVolume(uint8_t ch, int16_t v)
 {
+  if (VolSyncState == 1 && !bridgeState) {
+    uint8_t o = ch ? 0 : 1;
+    if (!PowerState[ch] || (heatMute & (1 << ch))) return false;
+    int16_t t[2];
+    t[ch] = constrain(v, 0, maxVolume(ch));
+    t[o] = constrain(Volval[o] + (t[ch] - Volval[ch]), 0, maxVolume(o));
+    bool other = PowerState[o] && !(heatMute & (1 << o));
+    rampVolume2(other ? 3 : (1 << ch), t[0], t[1]);
+    VolWanted[ch] = Volval[ch];
+    if (other) VolWanted[o] = Volval[o];
+    displayVolume();
+    return true;
+  }
   if (!setVolumeLevel(ch, v)) return false;
   VolWanted[ch] = Volval[ch];
   if (bridgeState) VolWanted[ch ? 0 : 1] = Volval[ch];

@@ -65,7 +65,7 @@ void ProcessClip()
   clip[0] = readClip(0);
   clip[1] = readClip(1);
   for (uint8_t ch = 0; ch < 2; ch++) {
-    if (clipOn(ch)) clipLatch[ch] = 1;
+    if (clipOn(ch)) clipLatch[ch] = 0xFF;   // un bit par liaison (SerialProcess.h)
   }
 #ifdef CLIP_DEBUG
   // Mesure sur l'USB toutes les 500 ms : min/max de la lecture normale,

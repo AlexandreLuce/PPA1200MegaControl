@@ -1,11 +1,12 @@
 /*******************************************************************
  * PPA1200MegaControl - STAGE_Control
  * Arduino Mega 2560 + écran tactile Nextion (Serial2)
- * + passerelle ESP32 optionnelle (Serial3, page web / Home Assistant)
+ * + passerelle ESP32 (Serial3) et/ou Raspberry Pi (USB), facultatives :
+ * page web / Home Assistant
  *******************************************************************/
 #define FW_VERSION_MAJOR 2
-#define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 0
+#define FW_VERSION_MINOR 3
+#define FW_VERSION_PATCH 1
 
 #include <Arduino.h>
 #include <EEPROM.h>
@@ -134,7 +135,7 @@ uint16_t peakV[2]  = {0, 0};
 uint16_t peakI[2]  = {0, 0};
 uint16_t peakW[2]  = {0, 0};
 uint8_t  Temp[2]   = {0, 0};
-uint8_t  clipLatch[2]  = {0, 0};   // écrêtage vu depuis le dernier état envoyé à l'ESP32
+uint8_t  clipLatch[2]  = {0, 0};   // écrêtage vu depuis le dernier état envoyé (bit = liaison)
 uint8_t  faultLatch[2] = {0, 0};   // canal coupé par une protection (DC / alim / temp.)
 uint8_t  heatMute = 0;             // bit ch : signal coupé (>= TEMP_MUTE)
 uint8_t  heatCut  = 0;             // bit ch : alim coupée (>= TEMP_CUT), rallumage auto
@@ -193,7 +194,7 @@ void setup()
   pinMode(ibuspins[0][IN_DC], INPUT);
   pinMode(ibuspins[1][IN_DC], INPUT);
 
-  initSerialLink();   // liaison ESP32 (Serial3), facultative
+  initSerialLink();   // liaisons ESP32 (Serial3) et USB (Raspberry), facultatives
 #ifdef CLIP_DEBUG
   Serial.begin(115200);   // mesure des entrées clip sur l'USB (build CLIP_DEBUG)
   Serial.println(F("CLIP_DEBUG start"));
