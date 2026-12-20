@@ -31,7 +31,7 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   wear-levelled EEPROM ring.
 - **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)); the
   amp works the same without it:
-  - web dashboard in the Stage Accompany blue;
+  - **Stage Control** web dashboard in the Stage Accompany blue;
   - Home Assistant via MQTT auto-discovery;
   - WiFi setup page with network scan and fallback access point;
   - RGB status LED;
@@ -39,7 +39,8 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
 - **Optional Raspberry Pi bridge** ([`rpi_bridge/`](rpi_bridge/)) on the
   Mega's USB port, which can run alongside the ESP32:
   - up to 3 amps, each on its own USB port;
-  - the same web dashboard, Home Assistant via MQTT auto-discovery, Mega
+  - the same **Stage Control** web dashboard, for the amps and the Rotel
+    preamp, Home Assistant via MQTT auto-discovery, Mega
     firmware update from the browser (avrdude);
   - control of a Rotel RSP-1068 preamp over RS232 (USB adapter): display,
     volume, inputs with learned names, tone and level knobs, listening

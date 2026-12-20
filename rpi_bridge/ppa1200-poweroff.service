@@ -1,5 +1,5 @@
 [Unit]
-Description=Extinction du Raspberry demandé depuis la page PPA1200
+Description=Extinction du Raspberry demandé depuis la page Stage Control
 
 [Service]
 Type=oneshot

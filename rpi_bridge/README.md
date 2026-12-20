@@ -1,9 +1,9 @@
-# Passerelle Raspberry Pi — PPA1200 (USB) et préampli Rotel RSP-1068
+# Stage Control — passerelle Raspberry Pi (amplis PPA1200 et préampli Rotel RSP-1068)
 
-Le Raspberry pilote jusqu'à **3 amplis PPA1200** reliés en USB à leur Arduino Mega 2560, ainsi qu'un
-**préampli Rotel RSP-1068** relié par un adaptateur USB-RS232. Il fournit une page web et la
-communication MQTT avec Home Assistant. Il fonctionne **en parallèle de la passerelle ESP32** : le Mega
-sert les deux liaisons (Serial3 pour l'ESP32, port USB pour le Raspberry).
+**Stage Control** est l'interface web du Raspberry. Elle pilote jusqu'à **3 amplis PPA1200** reliés
+en USB à leur Arduino Mega 2560, ainsi qu'un **préampli Rotel RSP-1068** relié par un adaptateur
+USB-RS232, et assure la communication MQTT avec Home Assistant. Le Raspberry fonctionne **en parallèle
+de la passerelle ESP32** : le Mega sert les deux liaisons (Serial3 pour l'ESP32, port USB pour le Raspberry).
 
 Le Mega doit être en **firmware 2.3.1 ou plus récent** :
 
@@ -28,15 +28,15 @@ démarrage, donc une demande restée en attente ne peut pas éteindre le Raspber
 
 Journal : `journalctl -u ppa1200 -f`
 
-## Page web
+## Page web (Stage Control)
 
 `http://<nom>.local/` ou `http://<ip>/`, identifiants par défaut **admin / changeme**. Changez-les
 dans *Réglages & MQTT → Accès à la page*.
 
 | Page | Rôle |
 |------|------|
-| `/` | tableau de bord d'un ampli. Les onglets permettent de passer d'un ampli à l'autre et au Rotel. Le message de l'ampli s'efface au bout de 30 s. |
-| `/rotel` | préampli : afficheur, volume, mute, marche/arrêt, entrées, tonalité, caisson/centre, modes d'écoute, zone 2 (marche/arrêt, volume, mute, entrée) |
+| `/` | amplis PPA1200 : tableau de bord d'un ampli. Les onglets permettent de passer d'un ampli à l'autre et au Rotel. Le message de l'ampli s'efface au bout de 30 s. |
+| `/rotel` | préampli Rotel RSP-1068 : afficheur, volume, mute, marche/arrêt, entrées, tonalité, caisson/centre, modes d'écoute, zone 2 (marche/arrêt, volume, mute, entrée) |
 | `/settings` | état du Raspberry (redémarrer, éteindre), noms des amplis, rôle de chaque port USB, MQTT, accès à la page |
 | `/update` | mise à jour du firmware d'un Mega (`.hex`, flashé par avrdude) |
 

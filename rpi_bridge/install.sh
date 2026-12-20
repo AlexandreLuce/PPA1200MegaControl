@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installation / mise à jour de la passerelle PPA1200 sur le Raspberry Pi
+# Installation / mise à jour de Stage Control (passerelle PPA1200 + Rotel) sur le Raspberry Pi
 #   sudo ./install.sh
 # Les réglages (/var/lib/ppa1200/config.json) sont conservés.
 set -e

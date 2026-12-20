@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#051720">
-<title>PPA1200 · Stage Control</title>
+<title>Stage Control · Ampli PPA1200</title>
 <style>
 :root{
   /* Bleu Stage Accompany (face avant PPA1200) */
@@ -28,8 +28,9 @@ button{font:inherit;color:inherit}
 
 /* ---------- En-tête ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 16px;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:14px}
-.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa}
+.brand{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa;white-space:nowrap}
+@media (max-width:420px){.logo{font-size:21px;letter-spacing:.14em}}
 .logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
 .sub{font:600 10px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--ink-mut)}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -249,7 +250,7 @@ footer a:hover{text-decoration:underline}
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span class="logo">PPA<b>1200</b></span><span class="sub">Stage Control</span></div>
+    <div class="brand"><span class="logo">STAGE <b>CONTROL</b></span><span class="sub">Ampli PPA1200</span></div>
     <div class="pills">
       <span class="pill" id="pMode">—</span>
       <span class="pill" id="pLink"><i></i>Ampli</span>
@@ -280,7 +281,7 @@ footer a:hover{text-decoration:underline}
 
   <footer id="foot">
     <span>Ampli <b id="fMega">—</b></span>
-    <span>Passerelle <b id="fEsp">—</b></span>
+    <span>Stage Control <b id="fEsp">—</b></span>
     <span>Session <b id="fUp">—</b></span>
     <span>Sous tension <b id="fTup">—</b></span>
     <span>Ampli allumé <b id="fTon">—</b></span>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#051720">
-<title>Rotel RSP-1068 · PPA1200</title>
+<title>Stage Control · Préampli Rotel RSP-1068</title>
 <style>
 :root{
   /* Bleu Stage Accompany (face avant PPA1200) */
@@ -28,8 +28,9 @@ button{font:inherit;color:inherit}
 
 /* ---------- En-tête ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 16px;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:14px}
-.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa}
+.brand{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+.logo{font:300 26px/1 var(--sans);letter-spacing:.2em;color:#f1f7fa;white-space:nowrap}
+@media (max-width:420px){.logo{font-size:21px;letter-spacing:.14em}}
 .logo b{font-weight:700;color:var(--acc);text-shadow:0 0 14px rgba(92,202,246,.45)}
 .sub{font:600 10px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--ink-mut)}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -337,7 +338,7 @@ footer a:hover{text-decoration:underline}
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><a class="logo" href="/" style="text-decoration:none">PPA<b>1200</b></a><span class="sub">Préampli Rotel</span></div>
+    <div class="brand"><a class="logo" href="/" style="text-decoration:none">STAGE <b>CONTROL</b></a><span class="sub">Préampli Rotel RSP-1068</span></div>
     <div class="pills">
       <span class="pill" id="pRot"><i></i>RSP-1068</span>
       <span class="pill" id="pMqtt"><i></i>MQTT</span>
@@ -451,9 +452,9 @@ footer a:hover{text-decoration:underline}
 
   <footer>
     <span>Port <b id="fPort">—</b></span>
-    <span>Raspberry <b id="fVer">—</b></span>
+    <span>Stage Control <b id="fVer">—</b></span>
     <span><b id="fIp">—</b></span>
-    <a href="/">Amplis</a>
+    <a href="/">Amplis PPA1200</a>
     <a href="/settings">Réglages &amp; MQTT</a>
   </footer>
 </div>

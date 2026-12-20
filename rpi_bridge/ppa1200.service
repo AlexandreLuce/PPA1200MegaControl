@@ -1,5 +1,5 @@
 [Unit]
-Description=PPA1200 Raspberry bridge (amplis sur USB, page web, MQTT)
+Description=Stage Control : passerelle Raspberry (amplis PPA1200 et préampli Rotel, page web, MQTT)
 After=network-online.target
 Wants=network-online.target
 
