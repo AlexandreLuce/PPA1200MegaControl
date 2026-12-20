@@ -47,6 +47,18 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
     modes, zone 2;
   - restart and shutdown of the Raspberry Pi from the web page.
 
+### Stage Control web interface
+
+The same dashboard is served by the ESP32 bridge (one amp) and by the
+Raspberry Pi bridge (up to 3 amps and the Rotel preamp). The tabs at the top
+switch between devices.
+
+<img src="Docs/Img/stage_control_amp.png"
+     alt="Stage Control amp page: one tab per device, a volume knob, power button, RMS and peak power meters, temperature, supply and limiter for each channel" />
+
+<img src="Docs/Img/stage_control_rotel.png"
+     alt="Stage Control Rotel RSP-1068 page: front panel display, volume knob, power and mute, input buttons with learned names, tone and level knobs, listening modes and zone 2" />
+
 ## Safety
 
 All protections run on the Mega. They do not depend on the touchscreen or on

@@ -33,6 +33,10 @@ Journal : `journalctl -u ppa1200 -f`
 `http://<nom>.local/` ou `http://<ip>/`, identifiants par défaut **admin / changeme**. Changez-les
 dans *Réglages & MQTT → Accès à la page*.
 
+![Page d'un ampli PPA1200 : onglets des appareils, volume, marche/arrêt, puissance RMS et crête, température, alimentation et limiteur de chaque canal](../Docs/Img/stage_control_amp.png)
+
+![Page du préampli Rotel RSP-1068 : afficheur, volume, veille et mute, entrées aux noms appris, tonalité et niveaux, modes d'écoute, zone 2](../Docs/Img/stage_control_rotel.png)
+
 | Page | Rôle |
 |------|------|
 | `/` | amplis PPA1200 : tableau de bord d'un ampli. Les onglets permettent de passer d'un ampli à l'autre et au Rotel. Le message de l'ampli s'efface au bout de 30 s. |
