@@ -173,6 +173,30 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.4.0
+
+New Android app; the Mega firmware (2.3.1), the ESP32 bridge (2.3.2) and the
+Raspberry Pi bridge (1.0.0) are unchanged.
+
+- **Stage Control for Android** (`android_companion/`, app 1.0.0) controls the
+  Raspberry Pi bridges through their HTTP API, so nothing is installed on the
+  Pi:
+  - home screen with every bridge and its devices live, quick power buttons
+    for each amp and the Rotel preamp, search on the local network;
+  - amp page: one module per channel (or one in bridge mode) with volume
+    knob, power, Signal / Clip / Protect LEDs, RMS and peak power,
+    temperature, supply, limiter and DC re-arm; settings built from
+    `/api/meta` and save to EEPROM;
+  - Rotel page: display, volume, standby, mute, inputs, tone and levels,
+    listening modes, zone 2;
+  - system page: Raspberry Pi and MQTT state, amp names, USB port roles,
+    restart and shutdown.
+- Made for the stage: knobs turn relative to where they are touched (a touch
+  never makes the volume jump) with a haptic tick per step, the phone's
+  volume keys control the device on screen, keep-screen-on option, and
+  confirmation before turning an amp off, switching to bridge mode or
+  re-arming a protection.
+
 ### v2.3.2
 
 ESP32 bridge 2.3.2 only; the Mega firmware is unchanged (2.3.1).
