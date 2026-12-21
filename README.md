@@ -46,6 +46,10 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
     volume, inputs with learned names, tone and level knobs, listening
     modes, zone 2;
   - restart and shutdown of the Raspberry Pi from the web page.
+- **Android companion app** ([`android_companion/`](android_companion/)) for
+  the Raspberry Pi bridges: all bridges on one screen, amp channels and the
+  Rotel preamp with touch knobs, the phone's volume keys and quick power
+  buttons. It uses the bridge's HTTP API, so nothing is installed on the Pi.
 
 ### Stage Control web interface
 
@@ -114,6 +118,7 @@ with the amp off.
 | `lib/Nextion/` | ITEAD Nextion library (Serial2, faster touch-event loop, small accessors) |
 | `esp32_bridge/` | ESP32 / ESP32-S3 (including N16R8) WiFi bridge (PlatformIO project, see its README) |
 | `rpi_bridge/` | Raspberry Pi bridge over USB: Python service, web pages, systemd units, installer (see its README, in French) |
+| `android_companion/` | Android app for the Raspberry Pi bridges (Kotlin, Jetpack Compose; see its README, in French) |
 | `Nextion/` | Nextion HMI project and compiled `.tft` |
 | `Docs/` | Datasheets (AD7545...), shield schematics, PPA 1200 manuals, pictures |
 | `3D Parts/` | Printable front panel parts |
