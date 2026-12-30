@@ -654,6 +654,8 @@ class Rotel:
             if u in ("ZONE2_POWER_ON", "ZONE2_POWER_OFF"):
                 self.state.zone2_power = u == "ZONE2_POWER_ON"
             return None
+        if self.source_lookup(t) is not None:    # "CD" : une entrée, pas la trame hex 0xCD
+            return self.set_source(t)
         hexstr = re.sub(r"[\s:,-]", "", t)
         if hexstr and len(hexstr) % 2 == 0 and re.fullmatch(r"[0-9A-Fa-f]+", hexstr):
             data = bytes.fromhex(hexstr)
@@ -697,8 +699,10 @@ class Rotel:
         shown = self.state.source.strip()
         if shown and shown != prev:
             self.pending_source = None
-            known = {k.lower() for k in SOURCE_ALIASES}
-            if shown.lower() not in known and self.source_learned.get(shown) != name:
+            alias = {k.lower(): v for k, v in SOURCE_ALIASES.items()}
+            # Nom d'usine d'une autre entrée : ambigu, pas appris. Nom d'usine de cette
+            # entrée : noté quand même, pour que le balayage automatique ne la refasse pas.
+            if alias.get(shown.lower(), name) == name and self.source_learned.get(shown) != name:
                 # un nom ne désigne qu'une entrée : ancienne correspondance retirée
                 self.source_learned = {k: v for k, v in self.source_learned.items() if v != name}
                 self.source_learned[shown] = name
@@ -738,7 +742,9 @@ class Rotel:
 
     def _auto_scan_once(self):
         time.sleep(5.0)
-        known = set(self.known_sources().values())
+        # entrées dont le nom n'a pas encore été relu sur l'afficheur (les noms d'usine
+        # de SOURCE_ALIASES couvrent toutes les entrées : ils ne comptent pas ici)
+        known = set(self.source_learned.values())
         missing = [n for n in SOURCES if n not in known]
         if missing:
             self._scan_sources(missing)

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import fr.ppa1200.stagecontrol.HomeViewModel
 import fr.ppa1200.stagecontrol.Probe
 import fr.ppa1200.stagecontrol.data.AmpSummary
@@ -82,7 +83,8 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (Bridge) -> Unit) {
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.pollLoop() } }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    // un nouveau message remplace aussitôt celui à l'écran (showSnackbar attend sinon la fin de l'affichage)
+    LaunchedEffect(Unit) { vm.messages.collectLatest { snack.showSnackbar(it) } }
 
     Scaffold(
         containerColor = Pal.bg,

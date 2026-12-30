@@ -14,9 +14,11 @@
  *     . appui long (3 s) sur le bouton BOOT, relâché au préalable
  *       (reste ouvert au moins AP_MANUAL_HOLD_MS)
  *   Pendant ce temps, le réseau enregistré est retenté toutes les
- *   WIFI_RETRY_MS quand aucun appareil n'est connecté au point
- *   d'accès (une tentative fait changer le canal radio et
- *   déconnecterait le téléphone en cours de configuration).
+ *   WIFI_RETRY_MS. Une tentative fait changer le canal radio et peut
+ *   déconnecter un téléphone en cours de configuration : tant qu'un
+ *   appareil est connecté au point d'accès, les tentatives sont
+ *   espacées de WIFI_RETRY_BUSY_MS (un appareil resté associé ne doit
+ *   pas empêcher pour toujours le retour sur le réseau).
  *   Le point d'accès s'arrête seul une fois le réseau retrouvé.
  *******************************************************/
 #include <WiFi.h>
@@ -26,6 +28,11 @@
 #ifndef AP_PASSWORD
 #define AP_PASSWORD "ppa1200-setup"
 #endif
+// WPA2 exige 8 à 63 caractères. Un mot de passe plus court donnait sans
+// prévenir un point d'accès ouvert : la compilation est refusée.
+// "" reste permis (point d'accès volontairement ouvert).
+static_assert(sizeof(AP_PASSWORD) == 1 || (sizeof(AP_PASSWORD) >= 9 && sizeof(AP_PASSWORD) <= 64),
+              "AP_PASSWORD (config.h) : 8 a 63 caracteres, ou \"\" pour un point d'acces ouvert");
 #ifndef SETUP_BUTTON_PIN
 #define SETUP_BUTTON_PIN 0        // bouton BOOT des cartes de développement
 #endif
@@ -33,6 +40,8 @@
 const unsigned long WIFI_CONNECT_TIMEOUT_MS = 20000;
 const unsigned long WIFI_LOST_TIMEOUT_MS    = 60000;
 const unsigned long WIFI_RETRY_MS           = 60000;
+const unsigned long WIFI_RETRY_BUSY_MS      = 300000;  // appareil connecté au point d'accès : 5 min
+const unsigned long WIFI_DROP_WAIT_MS       = 1000;    // attente maxi de la fin de l'ancienne connexion
 const unsigned long AP_STOP_DELAY_MS        = 15000;   // laisse la page afficher la nouvelle adresse
 const unsigned long SETUP_BUTTON_MS         = 3000;
 const unsigned long SETUP_BUTTON_ARM_MS     = 200;     // relâché au moins 200 ms avant un appui
@@ -72,7 +81,20 @@ public:
   void loop()
   {
     unsigned long now = millis();
-    bool up = WiFi.status() == WL_CONNECTED;
+
+    // Nouveaux identifiants (setNetwork). L'ancienne connexion est fermée
+    // avant de lancer la nouvelle, et ne compte plus comme "connecté" dès
+    // l'enregistrement : sinon elle remettait everUp à vrai, et un échec
+    // sur le nouveau réseau attendait WIFI_LOST_TIMEOUT_MS (60 s) au lieu
+    // de WIFI_CONNECT_TIMEOUT_MS (20 s) avant le retour du point d'accès.
+    if (reconnectAt && (long)(now - reconnectAt) >= 0) {
+      reconnectAt = 0;
+      dropLink();
+      connect();
+      now = millis();
+      bootMillis = now;   // les 20 s comptent à partir de cette tentative
+    }
+    bool up = !reconnectAt && WiFi.status() == WL_CONNECTED;
 
     if (up) {
       if (!wasUp) Serial.printf("WiFi : connecté à %s (%s)\n", ssid.c_str(), WiFi.localIP().toString().c_str());
@@ -90,16 +112,13 @@ public:
         unsigned long limit = everUp ? WIFI_LOST_TIMEOUT_MS : WIFI_CONNECT_TIMEOUT_MS;
         if (now - since > limit) startAp(everUp ? "réseau perdu" : "connexion impossible");
       }
-      else if (ssid.length() && now - lastTry > WIFI_RETRY_MS && WiFi.softAPgetStationNum() == 0) {
+      else if (ssid.length() && !reconnectAt &&
+               now - lastTry > (WiFi.softAPgetStationNum() ? WIFI_RETRY_BUSY_MS : WIFI_RETRY_MS)) {
         connect();
       }
     }
     wasUp = up;
 
-    if (reconnectAt && (long)(now - reconnectAt) >= 0) {   // nouveaux identifiants
-      reconnectAt = 0;
-      connect();
-    }
     if (ap) dns.processNextRequest();
     checkButton(now);
   }
@@ -162,6 +181,16 @@ private:
   unsigned long buttonSince = 0, releasedSince = 0, apHoldUntil = 0;
   bool buttonArmed = false;
 
+  // Ferme la connexion au réseau précédent et attend (1 s au plus) que
+  // l'état WiFi le reflète : il est mis à jour par une autre tâche.
+  void dropLink()
+  {
+    if (WiFi.status() != WL_CONNECTED) return;
+    WiFi.disconnect(false);
+    unsigned long start = millis();
+    while (WiFi.status() == WL_CONNECTED && millis() - start < WIFI_DROP_WAIT_MS) delay(10);
+  }
+
   void connect()
   {
     lastTry = millis();
@@ -177,7 +206,7 @@ private:
     Serial.printf("WiFi : %s -> point d'accès de secours %s (http://192.168.4.1)\n", why, apName.c_str());
     WiFi.setAutoReconnect(false);
     WiFi.mode(WIFI_AP_STA);
-    bool secure = strlen(AP_PASSWORD) >= 8;   // WPA2 : 8 caractères minimum
+    bool secure = strlen(AP_PASSWORD) > 0;    // longueur vérifiée à la compilation (8 à 63)
     WiFi.softAP(apName.c_str(), secure ? AP_PASSWORD : nullptr);
     dns.setErrorReplyCode(DNSReplyCode::NoError);
     dns.start(53, "*", WiFi.softAPIP());      // portail captif : tout nom -> l'ESP32

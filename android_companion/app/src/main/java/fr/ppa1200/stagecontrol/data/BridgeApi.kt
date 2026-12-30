@@ -4,13 +4,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.FormBody
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 class ApiException(message: String, val code: Int = 0) : IOException(message)
 
@@ -29,16 +27,9 @@ fun Throwable.readable(): String = when (this) {
 /**
  * Client de l'API HTTP de la passerelle (rpi_bridge/ppa1200d.py, classe Handler) :
  * authentification Basic sur toutes les routes, POST en formulaire avec l'en-tête X-PPA: 1.
+ * Les requêtes passent par le réseau Wi-Fi quand il existe (voir [Lan]).
  */
 class BridgeApi(val bridge: Bridge) {
-
-    companion object {
-        val http: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(3, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
-    }
 
     private fun request(path: String): Request.Builder = Request.Builder().url(bridge.baseUrl + path).also {
         if (bridge.password.isNotEmpty() || bridge.user.isNotEmpty())
@@ -57,7 +48,7 @@ class BridgeApi(val bridge: Bridge) {
     }
 
     private suspend fun getText(path: String): String = withContext(Dispatchers.IO) {
-        http.newCall(request(path).build()).execute().let(::check).use { it.body!!.string() }
+        Lan.http.newCall(request(path).build()).execute().let(::check).use { it.body!!.string() }
     }
 
     suspend fun get(path: String): JSONObject = JSONObject(getText(path))
@@ -66,7 +57,7 @@ class BridgeApi(val bridge: Bridge) {
     suspend fun post(path: String, vararg kv: Pair<String, Any?>): JSONObject = withContext(Dispatchers.IO) {
         val form = FormBody.Builder().apply { kv.forEach { (k, v) -> add(k, v?.toString() ?: "") } }.build()
         val req = request(path).header("X-PPA", "1").post(form).build()
-        http.newCall(req).execute().let(::check).use { r ->
+        Lan.http.newCall(req).execute().let(::check).use { r ->
             val txt = r.body!!.string()
             if (txt.isBlank()) JSONObject() else JSONObject(txt)
         }

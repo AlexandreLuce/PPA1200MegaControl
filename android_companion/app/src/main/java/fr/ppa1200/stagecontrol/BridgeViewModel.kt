@@ -12,8 +12,10 @@ import fr.ppa1200.stagecontrol.data.BridgeStore
 import fr.ppa1200.stagecontrol.data.MetaEntry
 import fr.ppa1200.stagecontrol.data.RotelStatus
 import fr.ppa1200.stagecontrol.data.readable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +64,16 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
 
     private val _meta = MutableStateFlow<List<MetaEntry>>(emptyList())
     val meta: StateFlow<List<MetaEntry>> = _meta
+    private var metaLoaded = false
     private var names: Map<String, String> = emptyMap()
+
+    /**
+     * Vrai quand l'état de l'onglet affiché a été relu depuis l'ouverture de l'écran, le dernier
+     * changement d'onglet et la dernière erreur de connexion. Sinon aucune commande ne part : un « + »
+     * calculé sur un volume périmé enverrait une valeur absolue fausse (61 quand l'ampli est à 20).
+     */
+    private val _live = MutableStateFlow(false)
+    val live: StateFlow<Boolean> = _live
 
     val toasts = MutableSharedFlow<Toast>(extraBufferCapacity = 8)
 
@@ -76,9 +87,11 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     fun selectTab(t: String) {
         if (t == _tab.value) return
         _tab.value = t
+        stale()     // l'état de l'onglet retrouvé (Rotel vu il y a dix minutes…) attend sa relecture
         store.setLastTab(bridge.id, t)
+        rotelThrottle.reset()
         if (t.startsWith("amp")) {
-            ampThrottle.values.forEach { it.job?.cancel() }
+            ampThrottle.values.forEach { it.reset() }
             ampThrottle.clear()
             _ampPending.value = emptyMap()
             _amp.value = null
@@ -93,17 +106,27 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     }
 
     // ------------------------------------------------------------------ interrogation
-    suspend fun pollLoop() {
-        if (_meta.value.isEmpty()) viewModelScope.launch { loadMeta() }
+    /** Tourne tant que l'écran de la passerelle est affiché (appli au premier plan). */
+    suspend fun pollLoop(): Unit = coroutineScope {
+        // écran (r)ouvert : ce ViewModel a pu rester en mémoire, son dernier état peut dater de plusieurs heures
+        stale()
+        ampThrottle.values.forEach { it.reset() }
+        ampThrottle.clear()
+        rotelThrottle.reset()
+        _ampPending.value = emptyMap()
+        _rotelPending.value = emptyMap()
+        _rotelInput.value = null
+        lastAck = null
+        launch { loadMeta() }
         while (true) {
             val t = _tab.value
             try {
                 when {
                     t == "rotel" -> applyRotel(RotelStatus.parse(api.rotel()))
                     t == "system" -> {
-                        val c = BridgeConfig.parse(api.config())
-                        _config.value = c
-                        if (_info.value == null) applyAmp(AmpStatus.parse(api.status(1)), 1)
+                        _config.value = BridgeConfig.parse(api.config())
+                        // en-tête (onglets, voyants, MQTT, RSSI) : relu ici aussi, au rythme de cet onglet (2 s)
+                        _info.value = AmpStatus.parse(api.status(1)).info
                     }
                     else -> {
                         val n = ampNo ?: 1
@@ -111,7 +134,10 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
                     }
                 }
                 _error.value = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                stale()
                 _error.value = e.readable()
             }
             val d = when {
@@ -123,11 +149,25 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         }
     }
 
+    /** Réglages de l'ampli (/api/meta) : nouvelle tentative toutes les 3 s jusqu'à la première réponse. */
     private suspend fun loadMeta() {
-        runCatching { MetaEntry.parse(api.meta()) }.onSuccess { m ->
-            _meta.value = m
-            names = m.associate { e -> e.k to (if (e.group > 0) "canal ${e.group} · " else "") + e.name.lowercase() }
+        while (!metaLoaded) {
+            try {
+                val m = MetaEntry.parse(api.meta())
+                _meta.value = m
+                names = m.associate { e -> e.k to (if (e.group > 0) "canal ${e.group} · " else "") + e.name.lowercase() }
+                metaLoaded = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                delay(3000)     // passerelle injoignable : l'erreur est déjà affichée par la boucle d'état
+            }
         }
+    }
+
+    /** L'état affiché n'est plus garanti : commandes bloquées jusqu'au prochain état relu. */
+    private fun stale() {
+        _live.value = false
     }
 
     private fun applyAmp(d: AmpStatus, asked: Int) {
@@ -155,6 +195,7 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
             lastAckAmp = d.id
         }
         _amp.value = d
+        _live.value = true
     }
 
     private fun applyRotel(d: RotelStatus) {
@@ -166,6 +207,7 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         }
         _rotelInput.update { r -> r?.takeIf { it.first != d.input && now - it.second <= 5000 } }
         _rotel.value = d
+        if (_tab.value == "rotel") _live.value = true     // sinon : réponse arrivée après un changement d'onglet
     }
 
     // ------------------------------------------------------------------ amplis
@@ -174,13 +216,23 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
 
     fun ampCmd(k: String, v: Int, track: Boolean = true) { ampSend(k, v, track) }
 
+    /** Faux (avec un message) tant que l'état affiché n'a pas été relu : la commande ne doit pas partir. */
+    private fun canSend(): Boolean {
+        if (_live.value) return true
+        toasts.tryEmit(Toast("Commande non envoyée", "L'état de l'appareil n'a pas encore été relu."))
+        return false
+    }
+
     private fun ampSend(k: String, v: Int, track: Boolean = true): Job? {
         val n = ampNo ?: return null
+        if (!canSend()) return null
         val p = Pending(v)
         if (track) _ampPending.update { it + (k to p) }
         return viewModelScope.launch {
             try {
                 api.ampCmd(n, k, v)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _ampPending.update { if (it[k] === p) it - k else it }
                 toasts.tryEmit(Toast(if (e is ApiException) e.readable() else "Raspberry injoignable", names[k] ?: k))
@@ -189,11 +241,19 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         }
     }
 
-    private class Throttle(var v: Int = 0, var sent: Int? = null, var job: Job? = null)
+    private class Throttle(var v: Int = 0, var sent: Int? = null, var job: Job? = null) {
+        /** Abandonne l'envoi en cours de cadence ; la prochaine valeur repartira, même identique. */
+        fun reset() {
+            job?.cancel()
+            job = null
+            sent = null
+        }
+    }
     private val ampThrottle = HashMap<String, Throttle>()
 
     /** Bouton de volume que l'on tourne : 1 commande / 150 ms au plus, la dernière valeur gagne. */
     fun ampVolume(k: String, v: Int) {
+        if (!_live.value) return
         _ampPending.update { it + (k to Pending(v)) }
         val o = ampThrottle.getOrPut(k) { Throttle() }
         o.v = v
@@ -237,12 +297,15 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
 
     fun rotelCmd(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null) { rotelSend(c, v, key, pendingValue) }
 
-    private fun rotelSend(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null): Job {
+    private fun rotelSend(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null): Job? {
+        if (!canSend()) return null
         val p = if (key != null && pendingValue != null) Pending(pendingValue) else null
         if (p != null) _rotelPending.update { it + (key!! to p) }
         return viewModelScope.launch {
             try {
                 api.rotelCmd(c, v)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (p != null) _rotelPending.update { if (it[key] === p) it - key!! else it }
                 toasts.tryEmit(Toast(if (e is ApiException) e.readable() else "Raspberry injoignable"))
@@ -252,13 +315,13 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     }
 
     fun rotelSource(name: String, input: String) {
-        _rotelInput.value = input to System.currentTimeMillis()
-        rotelCmd("source", name)
+        if (rotelSend("source", name) != null) _rotelInput.value = input to System.currentTimeMillis()
     }
 
     private val rotelThrottle = Throttle()
 
     fun rotelVolume(v: Int) {
+        if (!_live.value) return
         val vv = v.coerceIn(0, _rotel.value?.volumeMax ?: 96)
         _rotelPending.update { it + ("volume" to Pending(vv)) }
         val o = rotelThrottle
@@ -267,7 +330,7 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         o.job = viewModelScope.launch {
             while (o.v != o.sent) {
                 o.sent = o.v
-                rotelSend("volume", o.v, "volume", o.v).join()
+                rotelSend("volume", o.v, "volume", o.v)?.join()
                 delay(200)
             }
             o.sent = null
@@ -277,6 +340,9 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     // ------------------------------------------------------------------ touches de volume du téléphone
     /** Renvoie vrai si l'appui a été utilisé (sinon le volume du téléphone change). */
     fun volumeKey(dir: Int): Boolean {
+        // état pas encore relu (ouverture, changement d'onglet, passerelle injoignable) : l'appui est absorbé sans
+        // rien envoyer, plutôt que de partir d'un volume périmé ou de changer le volume du téléphone par surprise
+        if (_tab.value != "system" && !_live.value) return true
         when {
             _tab.value == "rotel" -> {
                 val r = _rotel.value ?: return false
@@ -308,6 +374,8 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         try {
             block()
             toasts.tryEmit(Toast(okText, ok = true))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             toasts.tryEmit(Toast(e.readable()))
         }

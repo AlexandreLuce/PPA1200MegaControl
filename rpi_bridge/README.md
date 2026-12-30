@@ -56,6 +56,11 @@ L'adaptateur CH340 du Mega réinitialise la carte à la première ouverture du p
 branchement (ligne DTR). Le service garde ensuite DTR haut, si bien qu'un redémarrage du service ne
 réinitialise plus le Mega.
 
+Un **redémarrage du Raspberry** (bouton *Redémarrer* ou coupure de courant) fait en revanche repartir
+chaque Mega à la première réouverture de son port : un ampli en marche s'éteint alors, sauf si son
+démarrage automatique est activé. Une **extinction** du Raspberry ne touche pas aux amplis ni au
+préampli, qui continuent de fonctionner seuls tant qu'il reste éteint.
+
 ## MQTT / Home Assistant
 
 À régler dans *Réglages & MQTT* (broker, port, utilisateur, mot de passe, préfixe `ppa1200`). La

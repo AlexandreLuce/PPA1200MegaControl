@@ -42,7 +42,7 @@ try:
 except ImportError:  # MQTT indisponible : page web seule
     paho = None
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 MAX_AMPS = 3
 BY_PATH = "/dev/serial/by-path"
@@ -146,17 +146,25 @@ SUMMARY_KEYS = ("ok", "br", "p1", "p2", "out1", "out2", "v1", "v2", "t1", "t2", 
                 "flt1", "flt2", "lk1", "lk2", "oh1", "oh2", "wd", "fw")
 
 
+VALUE_MAX = 1200         # plage acceptée par le Mega pour toutes les commandes (0..1200)
+
+
 def parse_value(text):
-    """Valeur de commande : nombre (entier ou "25.0"), ON/OFF, PRESS. None si invalide."""
+    """Valeur de commande : nombre (entier ou "25.0"), ON/OFF, PRESS. None si invalide.
+
+    Hors de 0..VALUE_MAX : invalide. Le Mega ignorerait la ligne sans accusé
+    ("1e300" donne 300 chiffres), ce qui bloquerait la file jusqu'au délai.
+    """
     p = str(text).strip()
     if p.upper() in ("ON", "PRESS"):
         return 1
     if p.upper() == "OFF":
         return 0
     try:
-        return int(round(float(p)))
+        v = int(round(float(p)))
     except (ValueError, OverflowError):
         return None
+    return v if 0 <= v <= VALUE_MAX else None
 
 
 def xor_checksum(text):
@@ -187,20 +195,25 @@ class Config:
         try:
             with open(path, encoding="utf-8") as f:
                 saved = json.load(f)
-            for sec in ("web", "mqtt"):
+            if not isinstance(saved, dict):
+                raise ValueError("objet JSON attendu")
+            data = json.loads(json.dumps(DEFAULT_CONFIG))
+            for sec in ("web", "mqtt", "rotel"):
                 if isinstance(saved.get(sec), dict):
-                    self.data[sec].update({k: v for k, v in saved[sec].items() if k in self.data[sec]})
-            if isinstance(saved.get("rotel"), dict):
-                self.data["rotel"].update({k: v for k, v in saved["rotel"].items() if k in self.data["rotel"]})
+                    # une valeur du mauvais type (port en texte...) garde sa valeur par défaut
+                    data[sec].update({k: v for k, v in saved[sec].items()
+                                      if k in data[sec] and type(v) is type(data[sec][k])})
             if isinstance(saved.get("ignore"), list):
-                self.data["ignore"] = [str(k) for k in saved["ignore"]]
+                data["ignore"] = [str(k) for k in saved["ignore"]]
             if isinstance(saved.get("amps"), list):
                 for i, a in enumerate(saved["amps"][:MAX_AMPS]):
                     if isinstance(a, dict):
-                        self.data["amps"][i].update({k: str(v) for k, v in a.items() if k in ("name", "port")})
+                        data["amps"][i].update({k: str(v) for k, v in a.items() if k in ("name", "port")})
+            self.data = data
         except FileNotFoundError:
             pass
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError) as e:
+            # fichier tronqué, JSON d'une autre forme... : jamais d'arrêt du service
             log(f"Configuration illisible ({e}) : valeurs par défaut")
 
     def __getitem__(self, key):
@@ -213,6 +226,10 @@ class Config:
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(self.data, f, ensure_ascii=False, indent=2)
+                # sur le disque avant le renommage : une coupure de courant ne doit pas
+                # laisser un fichier tronqué (qui rendrait les valeurs par défaut)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp, self.path)
 
 
@@ -250,6 +267,10 @@ def open_serial(dev, baud=termios.B115200):
     HUPCL désactivé : à la fermeture (redémarrage du service), DTR reste
     levé, donc la réouverture suivante ne redémarre pas le Mega. Seule
     la toute première ouverture après le branchement le redémarre.
+
+    Toute erreur sort en OSError : termios.error n'en est pas une, et un
+    adaptateur retiré entre l'ouverture et tcgetattr arrêterait sinon le fil
+    de la liaison sans nettoyage.
     """
     fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
@@ -263,6 +284,9 @@ def open_serial(dev, baud=termios.B115200):
         a[6][termios.VTIME] = 0
         termios.tcsetattr(fd, termios.TCSANOW, a)
         termios.tcflush(fd, termios.TCIFLUSH)
+    except termios.error as e:
+        os.close(fd)
+        raise OSError(*e.args) from e
     except Exception:
         os.close(fd)
         raise
@@ -1241,6 +1265,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._err(400, "port inconnu")
         if role not in ("", "ignore", "rotel") + tuple(a.id for a in b.amps):
             return self._err(400, "rôle invalide")
+        old = b.role(key)
+        if old.startswith("amp") and old != role and b.amps[int(old[3]) - 1].flash["running"]:
+            # avrdude écrit par ce port : le retirer de l'ampli couperait la mise à jour
+            return self._err(409, "mise à jour en cours sur ce port")
         if role.startswith("amp"):
             amp = b.amps[int(role[3]) - 1]
             if amp.flash["running"]:

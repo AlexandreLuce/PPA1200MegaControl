@@ -484,8 +484,8 @@ function buildKnob() {
 const val = k => k in pending ? pending[k].v : R && R[k];
 
 /* ---------- Commandes ---------- */
-async function cmd(c, v = "", key) {
-  if (key) pending[key] = {v, t: Date.now()};
+async function cmd(c, v = "", key, shown = v) {   // shown : valeur attendue dans l'état (si autre que v)
+  if (key) pending[key] = {v: shown, t: Date.now()};
   render();
   try {
     const r = await fetch("/api/rotel", {method: "POST", headers: {"X-PPA": "1", "Content-Type": "application/x-www-form-urlencoded"},
@@ -518,13 +518,26 @@ function volSoon(v) {
 
 function wire() {
   const knob = $("#knob"), clamp = v => Math.max(0, Math.min(VMAX, v));
-  const fromPointer = e => {
+  // Bouton relatif : toucher ne change rien, tourner ajoute l'angle parcouru au volume de départ
+  // (comme l'appli Android) ; un appui parasite ne fait donc jamais sauter le volume.
+  const fromPointer = e => {      // angle du pointeur en degrés, 0 en haut
     const r = knob.getBoundingClientRect();
-    const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
-    return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
+    return Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
   };
-  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); volSoon(fromPointer(e)); };
-  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val("volume")) volSoon(v); } };
+  let grab = null;                // {a, acc} : dernier angle et volume cumulé pendant le geste
+  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); grab = {a: fromPointer(e), acc: val("volume") || 0}; };
+  knob.onpointermove = e => {
+    if (!grab || !knob.hasPointerCapture(e.pointerId)) return;
+    const a = fromPointer(e);
+    let d = a - grab.a;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    grab.a = a;
+    grab.acc = clamp(grab.acc + d / (ARC1 - ARC0) * VMAX);
+    const v = Math.round(grab.acc);
+    if (v !== val("volume")) volSoon(v);
+  };
+  knob.onpointerup = knob.onpointercancel = () => { grab = null; };
   knob.onwheel = e => { e.preventDefault(); volSoon(clamp((val("volume") || 0) + (e.deltaY < 0 ? 1 : -1))); };
   knob.onkeydown = e => {
     const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
@@ -535,7 +548,8 @@ function wire() {
     if (R && R.online) { if (confirm("Mettre le préampli en veille ?")) cmd("power", "OFF"); }
     else cmd("power", "ON");
   };
-  $("#mute").onclick = () => cmd("mute", val("muted") ? "OFF" : "ON", "muted");
+  // l'état "muted" est un booléen : c'est lui qu'on attend, pas le texte ON/OFF envoyé
+  $("#mute").onclick = () => { const m = !val("muted"); cmd("mute", m ? "ON" : "OFF", "muted", m); };
   $$(".chip[data-c]").forEach(b => b.onclick = () => cmd(b.dataset.c));
   $$(".tk").forEach(wireTk);
   $("#scan").onclick = () => {

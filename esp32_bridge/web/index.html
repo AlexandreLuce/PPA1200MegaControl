@@ -451,13 +451,36 @@ function wireModule(m) {
     const step = num(S["st" + m.ch], 1) * +b.dataset.d;
     vol(clamp(num(val(kv)) + step));
   });
+  // Bouton relatif (comme l'appli Android) : le toucher ne change rien,
+  // seul l'angle parcouru depuis le point touché fait varier le volume.
+  // Un contact involontaire ne peut donc plus envoyer le volume au maximum.
+  // fromPointer : angle du doigt (0° en haut) ; "near" : trop près du
+  // centre, où l'angle varie brutalement pour un petit déplacement.
   const fromPointer = e => {
     const r = knob.getBoundingClientRect();
-    const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
-    return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
+    const dx = e.clientX - (r.left + r.width / 2), dy = (r.top + r.height / 2) - e.clientY;
+    return {a: Math.atan2(dx, dy) * 180 / Math.PI, near: Math.hypot(dx, dy) < r.width * 0.12};
   };
-  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); vol(fromPointer(e)); };
-  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val(kv)) vol(v); } };
+  let grab = null;   // geste en cours : dernier angle et volume cumulé (non arrondi)
+  knob.onpointerdown = e => {
+    knob.setPointerCapture(e.pointerId);
+    grab = {...fromPointer(e), id: e.pointerId, acc: num(val(kv))};
+  };
+  knob.onpointermove = e => {
+    if (!grab || grab.id !== e.pointerId || !knob.hasPointerCapture(e.pointerId)) return;
+    const p = fromPointer(e);
+    if (!p.near && !grab.near) {
+      let d = p.a - grab.a;
+      if (d > 180) d -= 360;      // passage par le bas du bouton (±180°)
+      if (d < -180) d += 360;
+      grab.acc = clamp(grab.acc + d / (ARC1 - ARC0) * VMAX);
+      const v = Math.round(grab.acc);
+      if (v !== val(kv)) vol(v);
+    }
+    grab.a = p.a;
+    grab.near = p.near;
+  };
+  knob.onpointerup = knob.onpointercancel = e => { if (grab && grab.id === e.pointerId) grab = null; };
   knob.onwheel = e => { e.preventDefault(); vol(clamp(num(val(kv)) + (e.deltaY < 0 ? 1 : -1))); };
   knob.onkeydown = e => {
     const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];

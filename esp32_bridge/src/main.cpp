@@ -21,6 +21,8 @@
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <esp_task_wdt.h>
+#include <cmath>
 
 // Quand include/config.h manque, __has_include("config.h") trouve un
 // autre fichier du même nom dans le framework ESP-IDF : on vérifie donc
@@ -33,7 +35,7 @@
 #include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.4.0"
+#define BRIDGE_VERSION "2.4.1"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
@@ -61,7 +63,19 @@ WifiManager wifi;
 
 const unsigned long MEGA_TIMEOUT_MS    = 5000;    // liaison perdue sans trame reçue
 const unsigned long STATE_REPUBLISH_MS = 60000;   // republication même sans changement
-const unsigned long MQTT_RETRY_MS      = 5000;
+const unsigned long MQTT_RETRY_MS      = 5000;    // délai après un premier échec
+const unsigned long MQTT_RETRY_MAX_MS  = 60000;   // délai doublé à chaque échec, jusqu'à 60 s
+const uint32_t      MQTT_CONNECT_TIMEOUT_S = 2;   // ouverture de la connexion TCP au broker
+const uint16_t      MQTT_SOCKET_TIMEOUT_S  = 3;   // attente d'une réponse du broker
+const long          CMD_VALUE_MAX      = 1200;    // plus grande valeur acceptée par le Mega (pl1/pl2)
+
+// Chien de garde de loop() : si la boucle reste bloquée plus de 30 s
+// (par exemple un client HTTP qui ouvre un envoi de firmware puis ne
+// transmet plus rien, que le serveur web attend sans limite), l'ESP32
+// redémarre seul. Les opérations longues légitimes le réarment en
+// avançant : envoi de firmware, OTA, publication de la découverte MQTT.
+// Le Mega est autonome, un redémarrage de la passerelle ne coupe rien.
+const uint32_t LOOP_WDT_S = 30;
 
 // Broker MQTT : réglable depuis la page /wifi (mémoire NVS "mqtt"),
 // valeurs de config.h par défaut. Hôte vide : MQTT désactivé.
@@ -69,6 +83,7 @@ Preferences mqttPrefs;
 String   mqttHost, mqttUser, mqttPass;
 uint16_t mqttPort = MQTT_PORT;
 unsigned long mqttLastTry = 0;
+uint8_t mqttFails = 0;             // échecs de connexion consécutifs
 // Un message "retained" est livré juste après l'abonnement : une vieille
 // commande restée sur le broker rallumerait l'ampli à chaque reconnexion.
 // PubSubClient ne donne pas le drapeau retain : les commandes reçues
@@ -77,6 +92,15 @@ const unsigned long MQTT_RETAIN_GUARD_MS = 1500;
 unsigned long mqttSubMillis = 0;
 
 bool mqttEnabled() { return mqttHost.length() > 0; }
+
+// Délai avant la prochaine tentative : 5 s après un échec, doublé à
+// chaque échec suivant, 60 s au plus
+unsigned long mqttRetryDelay()
+{
+  unsigned long d = MQTT_RETRY_MS;
+  for (uint8_t i = 1; i < mqttFails && d < MQTT_RETRY_MAX_MS; i++) d *= 2;
+  return d < MQTT_RETRY_MAX_MS ? d : MQTT_RETRY_MAX_MS;
+}
 
 void loadMqttConfig()
 {
@@ -133,7 +157,10 @@ void sendToMega(const char *key, long value)
 
 CommandQueue commands(sendToMega);
 
-// Valeur de commande : nombre (entier ou "25.0"), ON/OFF, PRESS
+// Valeur de commande : nombre (entier ou "25.0"), ON/OFF, PRESS.
+// strtod accepte aussi "nan", "inf" et "1e99" : tout ce qui n'est pas un
+// nombre fini entre 0 et CMD_VALUE_MAX est refusé (lround d'une telle
+// valeur donnerait n'importe quoi).
 bool parseValue(String p, long &v)
 {
   p.trim();
@@ -142,6 +169,7 @@ bool parseValue(String p, long &v)
   char *end;
   double d = strtod(p.c_str(), &end);
   if (p.length() == 0 || *end != '\0') return false;
+  if (!std::isfinite(d) || d < 0 || d > CMD_VALUE_MAX) return false;
   v = lround(d);
   return true;
 }
@@ -230,16 +258,30 @@ void readMega()
  * MQTT / Home Assistant
  *******************************************************/
 
+// L'état est publié quand il change, et au moins toutes les 60 s. Le
+// compteur "up" du Mega (secondes depuis son démarrage) change à chaque
+// trame : il est neutralisé pour la comparaison, sinon tout l'état
+// partirait chaque seconde. Home Assistant le reçoit donc au fil des
+// autres changements, ou toutes les 60 s.
 void publishState(bool force)
 {
-  static String lastPayload;
+  static String lastCompared;
   static unsigned long lastPublish = 0;
   if (!mqtt.connected() || megaState.isNull()) return;
+
+  JsonVariantConst up = megaState.as<JsonObjectConst>()["up"];
+  bool hasUp = !up.isNull();
+  long upValue = up | 0L;
+  if (hasUp) megaState["up"] = 0L;
+  String compared;
+  serializeJson(megaState, compared);
+  if (hasUp) megaState["up"] = upValue;
+
+  if (!force && compared == lastCompared && millis() - lastPublish < STATE_REPUBLISH_MS) return;
   String payload;
   serializeJson(megaState, payload);
-  if (!force && payload == lastPayload && millis() - lastPublish < STATE_REPUBLISH_MS) return;
   if (mqtt.publish(stateTopic.c_str(), payload.c_str(), true)) {
-    lastPayload = payload;
+    lastCompared = compared;
     lastPublish = millis();
   }
 }
@@ -320,6 +362,7 @@ void publishDiscovery()
     publishDiscoveryEntity(components[e.kind], e.key, entityName(e), e.opts, e.kind,
                            e.kind == BUTTON ? String() : stateTopic);
     mqtt.loop();
+    feedLoopWDT();   // une soixantaine de publications : chacune compte comme une avancée
   }
   // Dernier message de l'écran (capteur texte, sujet séparé)
   publishDiscoveryEntity("sensor", "msg", "Message", "{\"icon\":\"mdi:message-text\"}", SENSOR, msgTopic);
@@ -357,20 +400,29 @@ void onMqttMessage(char *topic, byte *payload, unsigned int len)
 void mqttReconnect()
 {
   if (!mqttEnabled() || mqtt.connected() || !wifi.connected()) return;
-  if (mqttLastTry != 0 && millis() - mqttLastTry < MQTT_RETRY_MS) return;
-  mqttLastTry = millis();
+  if (mqttLastTry != 0 && millis() - mqttLastTry < mqttRetryDelay()) return;
 
+  // mqtt.connect() bloque la boucle tant que le broker ne répond pas
+  // (page web figée, trames du Mega perdues) : après chaque échec, les
+  // tentatives sont plus espacées (5, 10, 20, 40 puis 60 s).
+  // Une connexion réussie remet le délai à 5 s.
   String clientId = String(DEVICE_ID) + "-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-  if (mqtt.connect(clientId.c_str(), mqttUser.c_str(), mqttPass.c_str(),
-                   statusTopic.c_str(), 1, true, "offline")) {
+  bool ok = mqtt.connect(clientId.c_str(), mqttUser.c_str(), mqttPass.c_str(),
+                         statusTopic.c_str(), 1, true, "offline");
+  mqttLastTry = millis();   // après la tentative : le délai ne compte pas le temps de blocage
+  if (mqttLastTry == 0) mqttLastTry = 1;   // 0 veut dire "tout de suite"
+  if (ok) {
     Serial.println("MQTT connecté");
+    feedLoopWDT();   // la découverte qui suit est longue
+    mqttFails = 0;
     mqttSubMillis = millis();
     mqtt.subscribe((cmdPrefix + "#").c_str());
     mqtt.subscribe(haStatusTopic.c_str());
     publishAll();
   }
   else {
-    Serial.printf("MQTT échec (%d)\n", mqtt.state());
+    if (mqttFails < 8) mqttFails++;
+    Serial.printf("MQTT échec (%d), nouvelle tentative dans %lu s\n", mqtt.state(), mqttRetryDelay() / 1000);
   }
 }
 
@@ -612,6 +664,7 @@ void handleMqttSave()
   }
   mqtt.setServer(mqttHost.c_str(), mqttPort);
   mqttLastTry = 0;   // nouvelle tentative immédiate
+  mqttFails = 0;
 }
 
 // Portail captif : en point d'accès, toute requête vers un autre site
@@ -646,16 +699,21 @@ void handleUpdateUpload()
       if (updateAllowed) {
         Serial.printf("Mise à jour : %s\n", up.filename.c_str());
         otaActive = true;
+        feedLoopWDT();
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
       }
       break;
     case UPLOAD_FILE_WRITE:
       led.otaTick();
+      // Chaque bloc reçu d'un envoi autorisé réarme le chien de garde ;
+      // un envoi qui n'avance plus (ou non autorisé) le laisse expirer.
+      if (updateAllowed) feedLoopWDT();
       if (updateAllowed && Update.isRunning() && Update.write(up.buf, up.currentSize) != up.currentSize) {
         Update.printError(Serial);
       }
       break;
     case UPLOAD_FILE_END:
+      if (updateAllowed) feedLoopWDT();
       if (updateAllowed && Update.isRunning()) Update.end(true);
       otaActive = false;
       break;
@@ -695,8 +753,8 @@ void onWifiConnected()
   MDNS.addService("http", "tcp", 80);
   ArduinoOTA.setHostname(HOSTNAME);
   if (strlen(OTA_PASSWORD)) ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.onStart([]() { otaActive = true; });
-  ArduinoOTA.onProgress([](unsigned int, unsigned int) { led.otaTick(); });
+  ArduinoOTA.onStart([]() { otaActive = true; feedLoopWDT(); });
+  ArduinoOTA.onProgress([](unsigned int, unsigned int) { led.otaTick(); feedLoopWDT(); });
   ArduinoOTA.onEnd([]() { otaActive = false; });
   ArduinoOTA.onError([](ota_error_t) { otaActive = false; });
   ArduinoOTA.begin();
@@ -743,7 +801,10 @@ void setup()
   loadMqttConfig();
   mqtt.setServer(mqttHost.c_str(), mqttPort);
   mqtt.setBufferSize(1536);
-  mqtt.setSocketTimeout(5);
+  // Délais courts : le broker est sur le réseau local, et chaque attente
+  // bloque loop() (voir mqttReconnect)
+  wifiClient.setTimeout(MQTT_CONNECT_TIMEOUT_S);
+  mqtt.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
   mqtt.setCallback(onMqttMessage);
 
   buildMeta();
@@ -765,6 +826,12 @@ void setup()
   web.begin();
 
   sendToMega("req", 1);
+
+  // Chien de garde de loop() (voir LOOP_WDT_S) : le délai du chien de garde
+  // des tâches passe de 5 à 30 s et la tâche loop() y est inscrite ; le
+  // cœur Arduino le réarme à chaque passage dans loop().
+  if (esp_task_wdt_init(LOOP_WDT_S, true) != ESP_OK) Serial.println("Chien de garde : réglage du délai refusé");
+  enableLoopWDT();
 }
 
 void loop()

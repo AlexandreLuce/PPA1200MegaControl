@@ -481,13 +481,26 @@ function wireModule(m) {
     const step = num(S["st" + m.ch], 1) * +b.dataset.d;
     vol(clamp(num(val(kv)) + step));
   });
-  const fromPointer = e => {
+  // Bouton relatif : toucher ne change rien, tourner ajoute l'angle parcouru au volume de départ
+  // (comme l'appli Android) ; un appui parasite ne fait donc jamais sauter le volume.
+  const fromPointer = e => {      // angle du pointeur en degrés, 0 en haut
     const r = knob.getBoundingClientRect();
-    const a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
-    return clamp(Math.round((Math.max(ARC0, Math.min(ARC1, a)) - ARC0) / (ARC1 - ARC0) * VMAX));
+    return Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI;
   };
-  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); vol(fromPointer(e)); };
-  knob.onpointermove = e => { if (knob.hasPointerCapture(e.pointerId)) { const v = fromPointer(e); if (v !== val(kv)) vol(v); } };
+  let grab = null;                // {a, acc} : dernier angle et volume cumulé pendant le geste
+  knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); grab = {a: fromPointer(e), acc: num(val(kv))}; };
+  knob.onpointermove = e => {
+    if (!grab || !knob.hasPointerCapture(e.pointerId)) return;
+    const a = fromPointer(e);
+    let d = a - grab.a;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    grab.a = a;
+    grab.acc = clamp(grab.acc + d / (ARC1 - ARC0) * VMAX);
+    const v = Math.round(grab.acc);
+    if (v !== val(kv)) vol(v);
+  };
+  knob.onpointerup = knob.onpointercancel = () => { grab = null; };
   knob.onwheel = e => { e.preventDefault(); vol(clamp(num(val(kv)) + (e.deltaY < 0 ? 1 : -1))); };
   knob.onkeydown = e => {
     const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
