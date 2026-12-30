@@ -1,5 +1,6 @@
 package fr.ppa1200.stagecontrol.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.ppa1200.stagecontrol.BridgeViewModel
+import fr.ppa1200.stagecontrol.Toast
 import fr.ppa1200.stagecontrol.data.AmpSlot
 import fr.ppa1200.stagecontrol.data.BridgeConfig
 import fr.ppa1200.stagecontrol.data.PortInfo
@@ -54,7 +56,15 @@ fun SystemTab(vm: BridgeViewModel, confirm: Confirm) {
     val c by vm.config.collectAsState()
     val error by vm.error.collectAsState()
     val ctx = LocalContext.current
-    val open = { path: String -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.bridge.baseUrl + path))) }
+    val open = { path: String ->
+        val url = vm.bridge.baseUrl + path
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            // tablette sans navigateur : pas de plantage, la page reste accessible depuis un autre appareil
+            vm.toasts.tryEmit(Toast("Aucun navigateur installé", "Ouvrir $url depuis un autre appareil."))
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (error != null) Banner("Raspberry injoignable : $error", true)

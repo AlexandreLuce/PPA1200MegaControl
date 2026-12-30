@@ -65,15 +65,17 @@ fun AmpTab(vm: BridgeViewModel, confirm: Confirm) {
     val error by vm.error.collectAsState()
     val info by vm.info.collectAsState()
     val meta by vm.meta.collectAsState()
+    val live by vm.live.collectAsState()
     val s = d?.state ?: emptyMap()
     val v = { k: String -> pending[k]?.v ?: s[k] }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        banner(d, error, info?.amps?.any { it.shown } == true)?.let { (t, bad) -> Banner(t, bad) }
+        banner(d, error, info?.amps?.any { it.shown } == true, live)?.let { (t, bad) -> Banner(t, bad) }
         if (d == null) return@Column
 
         val bridged = s["br"] == 1
-        val ready = d!!.ready
+        // commandes seulement sur un état relu (voir BridgeViewModel.live) : sinon affichage seul, estompé
+        val ready = d!!.ready && live
 
         // ---- message de l'ampli, voyants, marche / arrêt général
         Panel {
@@ -127,9 +129,10 @@ fun AmpTab(vm: BridgeViewModel, confirm: Confirm) {
     }
 }
 
-private fun banner(d: AmpStatus?, error: String?, known: Boolean): Pair<String, Boolean>? {
+private fun banner(d: AmpStatus?, error: String?, known: Boolean, live: Boolean): Pair<String, Boolean>? {
     if (d == null) return if (error != null) "Raspberry injoignable : $error" to true else null
     if (error != null) return "Raspberry injoignable : nouvelle tentative…" to true
+    if (!live) return "Lecture de l'état de l'ampli…" to false
     val wd = d.online && d.state["wd"] == 1
     return when {
         !known -> "Aucun ampli détecté : brancher le port USB de l'Arduino Mega sur le Raspberry." to true

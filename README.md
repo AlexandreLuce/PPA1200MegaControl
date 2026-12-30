@@ -173,6 +173,32 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.5.1
+
+Remaining minor findings of the code audit: ESP32 bridge 2.4.1, Raspberry Pi
+bridge 1.1.1, Android app 1.0.2. Mega firmware unchanged (2.4.0).
+
+- **All web pages**: the volume knob is relative. Touching it changes nothing,
+  turning it changes the volume by the angle turned.
+- **Both bridges**: command values outside 0..1200 (and `nan`, `inf`) are
+  refused at once.
+- **ESP32**: loop watchdog (restart after 30 s stuck), MQTT retries spaced up
+  to 60 s when the broker is unreachable, MQTT state published on change
+  instead of every second, home Wi-Fi still retried (every 5 min) while a
+  device stays on the fallback access point, access point back after 20 s when
+  a newly saved network fails, `AP_PASSWORD` of 1 to 7 characters refused at
+  build time, dropped commands logged. Not tested on a board.
+- **Raspberry Pi**: a port being flashed cannot change role, configuration
+  file fsynced and never fatal when damaged, Rotel mute button, Rotel source
+  `CD` no longer sent as a raw frame, Rotel input auto-scan works again,
+  serial errors at open handled, udev rule applied to adapters already
+  plugged in. The settings page now says a Pi reboot restarts each Mega.
+- **Android app**: no command is sent before a fresh status has been read,
+  requests go through the Wi-Fi network even when it has no Internet access,
+  settings panel retried until loaded, one message at a time, each gateway
+  refreshed at its own pace, passwords excluded from backups, no crash when no
+  browser is installed, lint clean.
+
 ### v2.5.0
 
 Fixes from a full code audit, a new name and a new power readout: Mega

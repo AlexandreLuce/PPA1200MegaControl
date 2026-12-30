@@ -11,26 +11,32 @@ import fr.ppa1200.stagecontrol.data.BridgeStore
 import fr.ppa1200.stagecontrol.data.Discovery
 import fr.ppa1200.stagecontrol.data.Found
 import fr.ppa1200.stagecontrol.data.readable
+import fr.ppa1200.stagecontrol.data.Lan
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Dernier relevé d'une passerelle sur l'écran d'accueil. */
 data class Probe(val info: BridgeInfo? = null, val error: String? = null, val loading: Boolean = true) {
-    val online get() = info != null && error == null
+    /** Relevé à jour : ni en erreur, ni en attente d'une relecture. */
+    val online get() = info != null && error == null && !loading
 }
 
 data class ScanState(val running: Boolean = false, val done: Int = 0, val prefix: String? = null, val found: List<Found> = emptyList())
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val store = BridgeStore(app)
+
+    init {
+        Lan.init(app)   // premier ViewModel créé : avant toute requête vers une passerelle
+    }
 
     private val _bridges = MutableStateFlow(store.load())
     val bridges: StateFlow<List<Bridge>> = _bridges
@@ -65,23 +71,37 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         store.save(_bridges.value)
     }
 
-    /** Sondage de toutes les passerelles tant que l'écran d'accueil est visible. */
+    /**
+     * Sondage des passerelles tant que l'écran d'accueil est visible : une boucle par passerelle,
+     * pour qu'une passerelle éteinte (5 à 6 s d'attente par essai) ne ralentisse pas les autres.
+     */
     suspend fun pollLoop() {
-        while (true) {
-            refreshAll()
-            delay(2500)
+        // retour sur l'accueil : les relevés datent d'avant, pas de marche / arrêt avant une relecture
+        _probes.update { m -> m.mapValues { it.value.copy(loading = true) } }
+        _bridges.collectLatest { list ->
+            coroutineScope {
+                list.forEach { b ->
+                    launch {
+                        while (true) {
+                            refresh(b)
+                            delay(2500)
+                        }
+                    }
+                }
+            }
         }
     }
-
-    suspend fun refreshAll() = coroutineScope { _bridges.value.map { async { refresh(it) } }.awaitAll() }
 
     private suspend fun refresh(b: Bridge) {
         val p = try {
             Probe(AmpStatus.parse(BridgeApi(b).status(1)).info, loading = false)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Probe(_probes.value[b.id]?.info, e.readable(), loading = false)
         }
-        _probes.update { it + (b.id to p) }
+        // passerelle retirée ou modifiée pendant la requête : relevé périmé
+        _probes.update { if (_bridges.value.any { it === b }) it + (b.id to p) else it }
     }
 
     /** Marche / arrêt d'un ampli entier depuis l'accueil (les deux canaux, ou le pont). */
@@ -90,6 +110,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         try {
             api.ampCmd(amp, "p1", if (on) 1 else 0)
             if (!bridged) api.ampCmd(amp, "p2", if (on) 1 else 0)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             messages.tryEmit(e.readable())
         }
@@ -101,6 +123,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun rotelPower(b: Bridge, on: Boolean) = viewModelScope.launch {
         try {
             BridgeApi(b).rotelCmd("power", if (on) "ON" else "OFF")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             messages.tryEmit("Rotel : ${e.readable()}")
         }

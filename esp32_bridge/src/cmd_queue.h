@@ -10,6 +10,8 @@
  * - sans accusé après CMD_TIMEOUT_MS : un renvoi (les commandes sont
  *   des valeurs absolues "p1=1", donc sans effet si déjà appliquées),
  *   puis abandon signalé comme une erreur
+ * - une commande refusée (file pleine) ou vidée (liaison perdue) est
+ *   signalée sur le port série
  *******************************************************/
 
 const uint8_t       CMD_QUEUE_LEN  = 12;
@@ -41,7 +43,11 @@ public:
         return true;
       }
     }
-    if (count >= CMD_QUEUE_LEN) return false;
+    if (count >= CMD_QUEUE_LEN) {   // refus signalé : sinon la commande disparaît sans trace
+      Serial.printf("File de commandes pleine (%u en attente) : %s=%ld abandonnée\n",
+                    (unsigned)count, key, value);
+      return false;
+    }
     strlcpy(items[count].key, key, sizeof(items[count].key));
     items[count].value = value;
     count++;
@@ -117,6 +123,7 @@ private:
   void fail()
   {
     if (busy) timeout();
+    if (count) Serial.printf("Liaison avec le Mega perdue : %u commande(s) en attente abandonnée(s)\n", (unsigned)count);
     count = 0;
   }
 };

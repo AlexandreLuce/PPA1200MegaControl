@@ -28,6 +28,8 @@ install -m 644 "$SRC/ppa1200.service" "$SRC/ppa1200-poweroff.path" "$SRC/ppa1200
     "$SRC/ppa1200-reboot.path" "$SRC/ppa1200-reboot.service" /etc/systemd/system/
 install -m 644 "$SRC/99-ppa1200.rules" /etc/udev/rules.d/99-ppa1200.rules
 udevadm control --reload-rules || true
+# la règle s'applique aussi aux adaptateurs déjà branchés
+udevadm trigger --subsystem-match=tty || true
 
 systemctl daemon-reload
 systemctl enable ppa1200.service ppa1200-poweroff.path ppa1200-reboot.path >/dev/null 2>&1

@@ -1,5 +1,6 @@
 package fr.ppa1200.stagecontrol
 
+import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -38,6 +39,9 @@ class MainActivity : ComponentActivity() {
         setContent { StageTheme { App() } }
     }
 
+    // Faux positif de lint : ComponentActivity hérite dispatchKeyEvent d'une classe interne d'androidx.core
+    // (@RestrictTo), mais c'est la méthode publique d'Activity qui est redéfinie ici.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val dir = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> 1

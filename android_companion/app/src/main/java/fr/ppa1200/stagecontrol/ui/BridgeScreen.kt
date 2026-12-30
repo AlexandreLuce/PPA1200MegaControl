@@ -61,6 +61,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import fr.ppa1200.stagecontrol.BridgeViewModel
 import fr.ppa1200.stagecontrol.VolumeKeys
 import fr.ppa1200.stagecontrol.data.BridgeStore
+import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,9 +80,10 @@ fun BridgeScreen(vm: BridgeViewModel, store: BridgeStore, onBack: () -> Unit, on
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.pollLoop() } }
     LaunchedEffect(vm) {
-        vm.toasts.collect { t ->
+        // showSnackbar attend la fin de l'affichage : collectLatest l'annule (et retire le message à l'écran)
+        // dès qu'un nouveau arrive, sans file d'attente de messages périmés
+        vm.toasts.collectLatest { t ->
             toastOk = t.ok
-            snack.currentSnackbarData?.dismiss()
             snack.showSnackbar(if (t.detail.isNotBlank()) "${t.title}\n${t.detail}" else t.title)
         }
     }

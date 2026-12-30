@@ -40,17 +40,22 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
     val pending by vm.rotelPending.collectAsState()
     val pendInput by vm.rotelInput.collectAsState()
     val error by vm.error.collectAsState()
+    val live by vm.live.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (error != null) Banner("Raspberry injoignable : nouvelle tentative…", true)
         val r = d ?: return@Column
         val on = r.online
+        // commandes seulement sur un état relu (voir BridgeViewModel.live) : sinon affichage seul
+        val ctl = on && live
+        val present = r.present && live
         val muted = pending["muted"]?.let { it.v == 1 } ?: r.muted
         val vol = pending["volume"]?.v ?: r.volume ?: 0
 
         when {
             !r.known -> Banner("Aucun préampli Rotel attribué : brancher son adaptateur USB-RS232 (détecté s'il est allumé) ou choisir son port dans l'onglet Système.", true)
             !r.present -> Banner("Adaptateur du préampli débranché (${r.port.ifBlank { "port USB" }}).", true)
+            !live -> if (error == null) Banner("Lecture de l'état du préampli…", false)
             !on -> Banner("Préampli en veille ou éteint : le bouton Power l'allume.", false)
         }
 
@@ -74,21 +79,21 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
         Panel(title = "Volume") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    VolumeKnob(vol, r.volumeMax, r.volumeMax, on, 176.dp, 6, 24, "Volume du préampli") { vm.rotelVolume(it) }
+                    VolumeKnob(vol, r.volumeMax, r.volumeMax, ctl, 176.dp, 6, 24, "Volume du préampli") { vm.rotelVolume(it) }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 104.dp)) {
-                    PowerButton(on, enabled = r.present, desc = "Marche / veille du préampli") {
+                    PowerButton(on, enabled = present, desc = "Marche / veille du préampli") {
                         if (on) confirm.ask("Mettre le préampli en veille ?", "La zone principale s'éteint.", "Veille", true) { vm.rotelCmd("power", "OFF") }
                         else vm.rotelCmd("power", "ON")
                     }
                     Text(if (on) "POWER" else if (r.present) "VEILLE" else "POWER", style = Etch.copy(fontSize = 9.sp),
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-                    MuteButton(on && muted, enabled = on) { vm.rotelCmd("mute", if (muted) "OFF" else "ON", "muted", if (muted) 0 else 1) }
+                    MuteButton(on && muted, enabled = ctl) { vm.rotelCmd("mute", if (muted) "OFF" else "ON", "muted", if (muted) 0 else 1) }
                     Text("MUTE", style = Etch.copy(fontSize = 9.sp), modifier = Modifier.padding(top = 4.dp))
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                StepButton("−", on, desc = "Baisser le volume") { vm.rotelVolume(vol - 1) }
+                StepButton("−", ctl, desc = "Baisser le volume") { vm.rotelVolume(vol - 1) }
                 Inset(Modifier.padding(horizontal = 12.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("VOL ", style = Etch.copy(fontSize = 9.sp, color = Pal.inkMut))
@@ -96,7 +101,7 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
                             color = if ("volume" in pending) Pal.yellow else Pal.acc))
                     }
                 }
-                StepButton("+", on, desc = "Monter le volume") { vm.rotelVolume(vol + 1) }
+                StepButton("+", ctl, desc = "Monter le volume") { vm.rotelVolume(vol + 1) }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,7 +116,7 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
 
         // ---- entrées
         Panel(title = "Entrée", dim = !on) {
-            Sources(r, on, pendInput?.first) { vm.rotelSource(it.name, it.input) }
+            Sources(r, on, ctl, pendInput?.first) { vm.rotelSource(it.name, it.input) }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Noms appris sur l'afficheur du préampli.", fontSize = 12.sp, color = Pal.mut, modifier = Modifier.weight(1f))
@@ -120,11 +125,11 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
                         "Le préampli passe sur chaque entrée (environ 20 s), puis revient sur l'entrée actuelle.", "Apprendre") {
                         vm.rotelCmd("SOURCE_SCAN")
                     }
-                }, enabled = on && !r.scanning) { Text(if (r.scanning) "Apprentissage…" else "Apprendre") }
+                }, enabled = ctl && !r.scanning) { Text(if (r.scanning) "Apprentissage…" else "Apprendre") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Apprentissage automatique au démarrage", fontSize = 12.sp, color = Pal.mut, modifier = Modifier.weight(1f))
-                Switch(r.autoScan, { vm.rotelAutoScan(it) },
+                Switch(r.autoScan, { vm.rotelAutoScan(it) }, enabled = live,
                     colors = SwitchDefaults.colors(checkedTrackColor = Pal.acc, checkedThumbColor = Pal.ink, uncheckedTrackColor = Pal.ink))
             }
         }
@@ -139,7 +144,7 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
                     knobs.chunked(perRow).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { (k, label, range) ->
-                                BipolarKnob(label, pending[k]?.v ?: r.value(k), range, r.adjusting || k in pending, on, 92.dp,
+                                BipolarKnob(label, pending[k]?.v ?: r.value(k), range, r.adjusting || k in pending, ctl, 92.dp,
                                     onCommit = { vm.rotelCmd(k, it, k, it) },
                                     onStep = { dir -> vm.rotelCmd(if (k == "sub") "sub_step" else "center_step", if (dir > 0) "UP" else "DOWN") })
                             }
@@ -154,12 +159,12 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
         // ---- modes d'écoute
         Panel(title = "Mode d'écoute", dim = !on) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MODES.forEach { (c, label) -> Chip(label, enabled = on) { vm.rotelCmd(c) } }
+                MODES.forEach { (c, label) -> Chip(label, enabled = ctl) { vm.rotelCmd(c) } }
             }
             SectionLabel("Divers", Modifier.padding(top = 12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Entrée numérique", enabled = on) { vm.rotelCmd("DIGITAL_IN") }
-                Chip("Afficheur", enabled = on) { vm.rotelCmd("DISPLAY_TOGGLE") }
+                Chip("Entrée numérique", enabled = ctl) { vm.rotelCmd("DIGITAL_IN") }
+                Chip("Afficheur", enabled = ctl) { vm.rotelCmd("DISPLAY_TOGGLE") }
             }
         }
 
@@ -167,23 +172,23 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
         Panel(title = "Zone 2") {
             val z = r.zone2
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chip("Marche", Modifier.weight(1f), on = z.power == true, enabled = r.present) { vm.rotelCmd("ZONE2_POWER_ON") }
-                Chip("Arrêt", Modifier.weight(1f), on = z.power == false, enabled = r.present) { vm.rotelCmd("ZONE2_POWER_OFF") }
-                Chip("Mute", Modifier.weight(1f), enabled = r.present) { vm.rotelCmd("ZONE2_MUTE") }
+                Chip("Marche", Modifier.weight(1f), on = z.power == true, enabled = present) { vm.rotelCmd("ZONE2_POWER_ON") }
+                Chip("Arrêt", Modifier.weight(1f), on = z.power == false, enabled = present) { vm.rotelCmd("ZONE2_POWER_OFF") }
+                Chip("Mute", Modifier.weight(1f), enabled = present) { vm.rotelCmd("ZONE2_MUTE") }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                StepButton("−", r.present, desc = "Volume zone 2 moins") { vm.rotelCmd("ZONE2_VOL_DOWN") }
+                StepButton("−", present, desc = "Volume zone 2 moins") { vm.rotelCmd("ZONE2_VOL_DOWN") }
                 Inset(Modifier.padding(horizontal = 12.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("VOL ", style = Etch.copy(fontSize = 9.sp, color = Pal.inkMut))
                         Text(z.volume?.toString() ?: "—", style = Vfd.copy(fontSize = 22.sp))
                     }
                 }
-                StepButton("+", r.present, desc = "Volume zone 2 plus") { vm.rotelCmd("ZONE2_VOL_UP") }
+                StepButton("+", present, desc = "Volume zone 2 plus") { vm.rotelCmd("ZONE2_VOL_UP") }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.sources.forEach { s ->
-                    Chip(s.name, on = s.input == z.input, enabled = r.present) { vm.rotelCmd("zone2_source", s.name) }
+                    Chip(s.name, on = s.input == z.input, enabled = present) { vm.rotelCmd("zone2_source", s.name) }
                 }
             }
             Text("Le préampli n'indique ni la marche ni le mute de la zone 2 : seuls l'entrée et le volume sont relus.",
@@ -197,14 +202,14 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
 }
 
 @Composable
-private fun Sources(r: RotelStatus, on: Boolean, pendInput: String?, onPick: (fr.ppa1200.stagecontrol.data.RotelSource) -> Unit) {
+private fun Sources(r: RotelStatus, on: Boolean, enabled: Boolean, pendInput: String?, onPick: (fr.ppa1200.stagecontrol.data.RotelSource) -> Unit) {
     val rows = r.sources.chunked(3)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { s ->
                     val sel = on && (if (pendInput != null) s.input == pendInput else s.input == r.input)
-                    Chip(s.name, Modifier.weight(1f), on = sel, pending = s.input == pendInput, enabled = on, sub = s.input) { onPick(s) }
+                    Chip(s.name, Modifier.weight(1f), on = sel, pending = s.input == pendInput, enabled = enabled, sub = s.input) { onPick(s) }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
