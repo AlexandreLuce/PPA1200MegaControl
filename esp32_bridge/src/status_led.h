@@ -63,6 +63,12 @@ public:
     else if (in.signal)         set(0, 255, 40, r, g, b);
     else                        set(0, 90, 15, r, g, b);
 
+    // échéances passées ramenées à "maintenant" : sans cela, après 24,9
+    // jours sans événement, la différence change de signe et la LED reste
+    // rouge (ou blanche) en permanence
+    if ((long)(clipUntil - now) < 0) clipUntil = now;
+    if ((long)(cmdUntil - now) < 0)  cmdUntil = now;
+
     if (!in.ota) {
       if ((long)(clipUntil - now) > 0)     set(255, 0, 0, r, g, b);
       else if ((long)(cmdUntil - now) > 0) set(255, 255, 255, r, g, b);

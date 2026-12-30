@@ -79,6 +79,7 @@ $("#go").onclick = () => {
   };
   x.onerror = () => { st("Connexion interrompue", "err"); $("#go").disabled = false; };
   x.open("POST", "/update");
+  x.setRequestHeader("X-PPA", "1");
   x.send(fd);
 };
 </script>

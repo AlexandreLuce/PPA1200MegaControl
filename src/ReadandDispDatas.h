@@ -132,12 +132,13 @@ void ProcessClip()
     }
   }
   else if (CPage == PAGE_HOME_BR) {
-    if (clip[0] < CLIP_BR_THRESHOLD || clip[1] < CLIP_BR_THRESHOLD) {
+    // même critère que le limiteur : une moitié du pont qui écrête suffit
+    if (!clipOn(0) && !clipOn(1)) {
       dispColor(Clip, disp.clipColorBR, COLOR_GREEN);
     }
     else {
       dispColor(Clip, disp.clipColorBR, COLOR_RED);
-      MSG("CLIP");
+      if (!(ClipLState[0] == 1 && PowerState[0] == 1)) MSG("CLIP");
     }
   }
 }

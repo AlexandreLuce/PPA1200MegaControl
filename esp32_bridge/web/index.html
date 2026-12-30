@@ -347,7 +347,9 @@ function cmdSoon(k, v) {
   if (o.timer) return;
   const flush = () => {
     if (o.v !== o.sent) { o.sent = o.v; cmd(k, o.v); }
-    o.timer = setTimeout(() => { o.timer = 0; if (o.v !== o.sent) flush(); }, 150);
+    // au repos, la dernière valeur envoyée est oubliée : la même valeur doit
+    // pouvoir repartir (volume changé ailleurs entre-temps, envoi échoué)
+    o.timer = setTimeout(() => { o.timer = 0; if (o.v !== o.sent) flush(); else o.sent = null; }, 150);
   };
   flush();
 }

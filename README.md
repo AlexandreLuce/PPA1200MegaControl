@@ -173,6 +173,36 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.4.1
+
+Fixes from a full code audit: Mega firmware 2.3.2, ESP32 bridge 2.3.3,
+Raspberry Pi bridge 1.0.1, Android app 1.0.1.
+
+- **Mega**
+  - remote values outside 0..1200 are refused (`ERR`) instead of being
+    truncated: `br=256` with the amp on used to bypass the "Power OFF first"
+    rule, cut both channels and leave bridge mode;
+  - a channel whose temperature sensor reads as unplugged is now protected by
+    the other channel's sensor (it had no thermal protection, only the fan);
+  - bridge mode: the Clip LED uses the same per-channel thresholds as the clip
+    limiter (it needed both halves above 600 and almost never lit);
+  - the stereo volume-sync setting is restored when leaving bridge mode and is
+    no longer overwritten by a save made in bridge mode;
+  - the DC protection is read between two EEPROM bytes during a save.
+- **Web pages (ESP32 and Raspberry Pi), Android app**: a volume equal to the
+  last value sent is sent again (it was dropped when the volume had been
+  changed elsewhere in between, or after a failed request).
+- **MQTT (ESP32 and Raspberry Pi)**: retained command messages are ignored, so
+  an old command is no longer replayed at every reconnection.
+- **ESP32**: `/update` requires the `X-PPA` header like the other POST
+  routes; the status LED no longer stays red after 24.9 days without a clip.
+- **Raspberry Pi**: a non-finite value (`inf`) on a Rotel setting no longer
+  stops the MQTT thread; an old `python3-paho-mqtt` (1.x) gives an error
+  message instead of a service that no longer starts.
+- **Android app**: volume commands are sent one at a time, in order; a held
+  volume key moves one step every 250 ms at most; a Rotel tone or level knob
+  dragged back to its initial value is sent; `gradlew` is executable.
+
 ### v2.4.0
 
 New Android app; the Mega firmware (2.3.1), the ESP32 bridge (2.3.2) and the

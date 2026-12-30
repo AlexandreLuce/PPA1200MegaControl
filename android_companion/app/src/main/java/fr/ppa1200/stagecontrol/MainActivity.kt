@@ -24,9 +24,13 @@ import fr.ppa1200.stagecontrol.ui.StageTheme
 /** Touches de volume du téléphone : redirigées vers l'appareil affiché (voir BridgeViewModel.volumeKey). */
 object VolumeKeys {
     @Volatile var handler: ((Int) -> Boolean)? = null
+    /** Touche maintenue : un pas toutes les REPEAT_MS au plus (téléphone serré dans une poche). */
+    const val REPEAT_MS = 250L
 }
 
 class MainActivity : ComponentActivity() {
+    private var lastVolumeRepeat = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // fond sombre quel que soit le thème du téléphone : icônes de barres claires
@@ -43,7 +47,13 @@ class MainActivity : ComponentActivity() {
         val h = VolumeKeys.handler
         if (dir != 0 && h != null) {
             // l'appui (et sa répétition) agit ; le relâchement est absorbé aussi pour ne pas afficher le volume du téléphone
-            if (event.action == KeyEvent.ACTION_DOWN) { if (h(dir)) return true }
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                // la répétition du téléphone (~20 / s) monterait au volume max en 1 à 4 s
+                val now = event.eventTime
+                if (event.repeatCount > 0 && now - lastVolumeRepeat < VolumeKeys.REPEAT_MS) return true
+                lastVolumeRepeat = now
+                if (h(dir)) return true
+            }
             else if (event.action == KeyEvent.ACTION_UP) return true
         }
         return super.dispatchKeyEvent(event)

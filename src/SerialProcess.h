@@ -77,6 +77,7 @@
 const unsigned long REMOTE_BAUD      = 115200;
 const uint16_t      REMOTE_STATUS_MS = 1000;
 const uint8_t       REMOTE_RX3_PIN   = 15;   // RX3
+const long          REMOTE_VALUE_MAX = PWR_LIMIT_MAX;   // plus grande valeur de commande (pl1/2)
 const uint16_t      TX_STATUS_MAX    = 488;  // ligne S: complète (476 octets au pire ; < 512, tampon des passerelles)
 
 bool remoteReady = false;              // vrai après le setup (AutoStart terminé)
@@ -317,27 +318,32 @@ bool applyRemote(const char *key, long v)
     base[n - 1] = '\0';
   }
 
+  // Valeur hors plage : refusée (ERR). Les réglages prennent un entier
+  // court : sans ce test, 256 deviendrait 0 et 65546 deviendrait 10.
+  if (v < 0 || v > REMOTE_VALUE_MAX) return false;
+  bool on = v != 0;   // réglages marche / arrêt
+
   if (ch < 0) {
     if (!strcmp_P(base, PSTR("req")))  return true;
     if (!strcmp_P(base, PSTR("save"))) { saveAll(); return true; }
-    if (!strcmp_P(base, PSTR("br")))   return remoteBridge(v);
-    if (!strcmp_P(base, PSTR("vs")))   return setVolSync(v);
-    if (!strcmp_P(base, PSTR("cf")))   { setClift(v); return true; }
+    if (!strcmp_P(base, PSTR("br")))   return remoteBridge(on);
+    if (!strcmp_P(base, PSTR("vs")))   return setVolSync(on);
+    if (!strcmp_P(base, PSTR("cf")))   { setClift(on); return true; }
     if (!strcmp_P(base, PSTR("ft")))   { setFanTemp(v); return true; }
     return false;
   }
 
   if (!strcmp_P(base, PSTR("p")))   return remotePower(ch, v);
   if (!strcmp_P(base, PSTR("v")))   return setUserVolume(ch, v);   // ERR si canal éteint
-  if (!strcmp_P(base, PSTR("lf")))  { setLift(ch, v); return true; }
-  if (!strcmp_P(base, PSTR("fl")))  return setFilter(ch, v);       // ERR en mode pont
+  if (!strcmp_P(base, PSTR("lf")))  { setLift(ch, on); return true; }
+  if (!strcmp_P(base, PSTR("fl")))  return setFilter(ch, on);       // ERR en mode pont
   if (!strcmp_P(base, PSTR("mx")))  { setMaxVol(ch, v); return true; }
   if (!strcmp_P(base, PSTR("sv")))  { setStartVol(ch, v); return true; }
   if (!strcmp_P(base, PSTR("st")))  { setVolStep(ch, v); return true; }
-  if (!strcmp_P(base, PSTR("cll"))) { setClipLimiter(ch, v); return true; }
-  if (!strcmp_P(base, PSTR("pll"))) { setPowerLimiter(ch, v); return true; }
+  if (!strcmp_P(base, PSTR("cll"))) { setClipLimiter(ch, on); return true; }
+  if (!strcmp_P(base, PSTR("pll"))) { setPowerLimiter(ch, on); return true; }
   if (!strcmp_P(base, PSTR("pl")))  { setPwLimit(ch, v); return true; }
-  if (!strcmp_P(base, PSTR("as")))  { setAutoStart(ch, v); return true; }
+  if (!strcmp_P(base, PSTR("as")))  { setAutoStart(ch, on); return true; }
   if (!strcmp_P(base, PSTR("rs")))  return v != 0 && remoteUnlock(ch);
   return false;
 }

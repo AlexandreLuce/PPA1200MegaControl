@@ -172,11 +172,13 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     /** Valeur affichée : envoyée (en attente) sinon relue. */
     fun ampVal(k: String): Int? = _ampPending.value[k]?.v ?: _amp.value?.state?.get(k)
 
-    fun ampCmd(k: String, v: Int, track: Boolean = true) {
-        val n = ampNo ?: return
+    fun ampCmd(k: String, v: Int, track: Boolean = true) { ampSend(k, v, track) }
+
+    private fun ampSend(k: String, v: Int, track: Boolean = true): Job? {
+        val n = ampNo ?: return null
         val p = Pending(v)
         if (track) _ampPending.update { it + (k to p) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 api.ampCmd(n, k, v)
             } catch (e: Exception) {
@@ -199,9 +201,10 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         o.job = viewModelScope.launch {
             while (o.v != o.sent) {
                 o.sent = o.v
-                ampCmd(k, o.v)
+                ampSend(k, o.v)?.join()   // une requête à la fois : une valeur plus ancienne n'arrive jamais après
                 delay(150)
             }
+            o.sent = null   // au repos : la même valeur doit pouvoir repartir (changée ailleurs, envoi échoué)
         }
     }
 
@@ -232,10 +235,12 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
     fun rotelVal(k: String): Int? = _rotelPending.value[k]?.v ?: _rotel.value?.value(k)
     fun rotelMuted(): Boolean = _rotelPending.value["muted"]?.let { it.v == 1 } ?: (_rotel.value?.muted == true)
 
-    fun rotelCmd(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null) {
+    fun rotelCmd(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null) { rotelSend(c, v, key, pendingValue) }
+
+    private fun rotelSend(c: String, v: Any = "", key: String? = null, pendingValue: Int? = null): Job {
         val p = if (key != null && pendingValue != null) Pending(pendingValue) else null
         if (p != null) _rotelPending.update { it + (key!! to p) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 api.rotelCmd(c, v)
             } catch (e: Exception) {
@@ -262,9 +267,10 @@ class BridgeViewModel(val bridge: Bridge, private val store: BridgeStore) : View
         o.job = viewModelScope.launch {
             while (o.v != o.sent) {
                 o.sent = o.v
-                rotelCmd("volume", o.v, "volume", o.v)
+                rotelSend("volume", o.v, "volume", o.v).join()
                 delay(200)
             }
+            o.sent = null
         }
     }
 

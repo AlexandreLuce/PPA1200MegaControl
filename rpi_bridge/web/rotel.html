@@ -510,7 +510,8 @@ function volSoon(v) {
   if (thr.timer) return;
   const flush = () => {
     if (thr.v !== thr.sent) { thr.sent = thr.v; cmd("volume", thr.v, "volume"); }
-    thr.timer = setTimeout(() => { thr.timer = 0; if (thr.v !== thr.sent) flush(); }, 200);
+    // au repos, la dernière valeur envoyée est oubliée (voir index.html)
+    thr.timer = setTimeout(() => { thr.timer = 0; if (thr.v !== thr.sent) flush(); else thr.sent = null; }, 200);
   };
   flush();
 }

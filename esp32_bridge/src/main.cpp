@@ -33,7 +33,7 @@
 #include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.3.2"
+#define BRIDGE_VERSION "2.3.3"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
@@ -69,6 +69,12 @@ Preferences mqttPrefs;
 String   mqttHost, mqttUser, mqttPass;
 uint16_t mqttPort = MQTT_PORT;
 unsigned long mqttLastTry = 0;
+// Un message "retained" est livré juste après l'abonnement : une vieille
+// commande restée sur le broker rallumerait l'ampli à chaque reconnexion.
+// PubSubClient ne donne pas le drapeau retain : les commandes reçues
+// pendant ce délai après l'abonnement sont ignorées.
+const unsigned long MQTT_RETAIN_GUARD_MS = 1500;
+unsigned long mqttSubMillis = 0;
 
 bool mqttEnabled() { return mqttHost.length() > 0; }
 
@@ -340,7 +346,12 @@ void onMqttMessage(char *topic, byte *payload, unsigned int len)
     if (p == "online") publishAll();
     return;
   }
-  if (t.startsWith(cmdPrefix)) sendCommand(t.substring(cmdPrefix.length()), p);
+  if (!t.startsWith(cmdPrefix)) return;
+  if (millis() - mqttSubMillis < MQTT_RETAIN_GUARD_MS) {
+    Serial.printf("MQTT : commande ignorée juste après la connexion (%s)\n", topic);
+    return;
+  }
+  sendCommand(t.substring(cmdPrefix.length()), p);
 }
 
 void mqttReconnect()
@@ -353,6 +364,7 @@ void mqttReconnect()
   if (mqtt.connect(clientId.c_str(), mqttUser.c_str(), mqttPass.c_str(),
                    statusTopic.c_str(), 1, true, "offline")) {
     Serial.println("MQTT connecté");
+    mqttSubMillis = millis();
     mqtt.subscribe((cmdPrefix + "#").c_str());
     mqtt.subscribe(haStatusTopic.c_str());
     publishAll();
@@ -628,7 +640,9 @@ void handleUpdateUpload()
   HTTPUpload &up = web.upload();
   switch (up.status) {
     case UPLOAD_FILE_START:
-      updateAllowed = authOk();
+      // en-tête X-PPA comme les autres POST : un site tiers ne peut pas
+      // envoyer un firmware avec les identifiants mémorisés par le navigateur
+      updateAllowed = authOk() && web.header("X-PPA") == "1";
       if (updateAllowed) {
         Serial.printf("Mise à jour : %s\n", up.filename.c_str());
         otaActive = true;
@@ -655,6 +669,10 @@ void handleUpdateUpload()
 void handleUpdateDone()
 {
   if (!checkAuth()) return;
+  if (web.header("X-PPA") != "1") {
+    web.send(403, "text/plain; charset=utf-8", "en-tête X-PPA manquant");
+    return;
+  }
   bool ok = updateAllowed && Update.isFinished() && !Update.hasError();
   if (ok) {
     web.send(200, "text/plain; charset=utf-8", "Mise à jour réussie, redémarrage de l'ESP32...");

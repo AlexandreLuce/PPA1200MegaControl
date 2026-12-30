@@ -6,7 +6,7 @@
  *******************************************************************/
 #define FW_VERSION_MAJOR 2
 #define FW_VERSION_MINOR 3
-#define FW_VERSION_PATCH 1
+#define FW_VERSION_PATCH 2
 
 #include <Arduino.h>
 #include <EEPROM.h>
@@ -66,7 +66,6 @@ const uint16_t SUPPLY_DISCHARGED   = 35;   // <= : condensateurs déchargés
 // (build CLIP_DEBUG, 17/12/2026) : Ch.1 = 197, Ch.2 = 512 (= 2,5 V, pas
 // d'erreur de lecture ADC). Seuil Ch.2 = repos + ~140 de marge.
 const uint16_t CLIP_THRESHOLD[2]   = {300, 650};
-const uint16_t CLIP_BR_THRESHOLD   = 600;
 const uint8_t  VOL_MAX_INDEX       = 80;   // dernière entrée de ADVol
 const uint8_t  VOL_STEP_MAX        = 5;
 const uint8_t  FAN_TEMP_MIN        = 20;
@@ -101,6 +100,7 @@ uint8_t  MaxVol[2]         = {40, 40};
 uint8_t  StartVol[2]       = {0, 0};
 uint8_t  VolumeStep[2]     = {1, 1};
 uint8_t  VolSyncState      = 0;
+uint8_t  VolSyncStereo     = 0;    // réglage stéréo, gardé pendant le mode pont (synchro forcée)
 uint8_t  CliftState        = 0;
 uint8_t  LiftState[2]      = {0, 0};
 uint8_t  FilterState[2]    = {0, 0};

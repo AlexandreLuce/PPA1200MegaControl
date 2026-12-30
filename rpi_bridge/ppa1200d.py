@@ -42,7 +42,7 @@ try:
 except ImportError:  # MQTT indisponible : page web seule
     paho = None
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 MAX_AMPS = 3
 BY_PATH = "/dev/serial/by-path"
@@ -621,8 +621,13 @@ class Mqtt:
                 if paho is None and self.cfg["host"]:
                     self.error = "python3-paho-mqtt absent"
                 return
-            c = paho.Client(paho.CallbackAPIVersion.VERSION2,
-                            client_id=f"ppa1200-rpi-{socket.gethostname()}")
+            try:
+                c = paho.Client(paho.CallbackAPIVersion.VERSION2,
+                                client_id=f"ppa1200-rpi-{socket.gethostname()}")
+            except AttributeError:      # paho 1.x : sans ce test, le service ne démarre plus
+                self.error = "python3-paho-mqtt trop ancien (version 2.0 ou plus)"
+                log(f"MQTT : {self.error}")
+                return
             if self.cfg["user"]:
                 c.username_pw_set(self.cfg["user"], self.cfg["password"] or None)
             c.will_set(self.status_topic(), "offline", qos=1, retain=True)
@@ -660,11 +665,24 @@ class Mqtt:
         self.error = str(reason_code) if reason_code.is_failure else ""
 
     def _on_message(self, client, userdata, msg):
+        # Une exception ici arrêterait le fil réseau de paho (plus aucune
+        # commande ni publication jusqu'au redémarrage du service)
+        try:
+            self._handle_message(msg)
+        except Exception as e:
+            log(f"MQTT : message ignoré sur {msg.topic} ({e!r})")
+
+    def _handle_message(self, msg):
         topic = msg.topic
         payload = msg.payload.decode("utf-8", "replace")
         if topic == f"{self.cfg['discovery']}/status":
             if payload == "online":         # Home Assistant a redémarré
                 threading.Thread(target=self.publish_all, daemon=True).start()
+            return
+        # Commande "retained" : le broker la renverrait à chaque reconnexion
+        # ou redémarrage (ampli rallumé, volume remis sans personne)
+        if msg.retain:
+            log(f"MQTT : commande retained ignorée ({topic})")
             return
         if self.bridge.rotel.on_mqtt(topic, payload):
             return

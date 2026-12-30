@@ -573,7 +573,7 @@ class Rotel:
             return f"commande inconnue : {name}"
         except OSError as e:
             return str(e)
-        except ValueError:
+        except (ValueError, OverflowError):      # "inf" : OverflowError
             return "valeur invalide"
 
     def handle_set(self, suffix, text):
@@ -787,7 +787,7 @@ class Rotel:
                 err = self.handle_set(topic[len(TOPIC_SET) + 1:], text)
             else:
                 return False
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, OverflowError) as e:
             err = str(e)
         if err:
             log(f"commande MQTT refusée : {err}")
