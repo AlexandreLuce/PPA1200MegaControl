@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Couleurs de la page Stage Control (variables CSS de rpi_bridge/web/index.html). */
+/** Couleurs de la page PPA Control (variables CSS de rpi_bridge/web/index.html). */
 object Pal {
     val bg = Color(0xFF051720)
     val txt = Color(0xFFE6F1F6)

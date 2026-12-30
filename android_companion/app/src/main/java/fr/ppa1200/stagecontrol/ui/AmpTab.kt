@@ -122,7 +122,7 @@ fun AmpTab(vm: BridgeViewModel, confirm: Confirm) {
             InfoLine("Session", s["up"]?.let { durMin(it / 60) } ?: "—")
             InfoLine("Sous tension (cumul)", durMin(s["tup"]))
             InfoLine("Ampli allumé (cumul)", durMin(s["ton"]))
-            if (d!!.info.ver.isNotBlank()) InfoLine("Stage Control", "v" + d!!.info.ver)
+            if (d!!.info.ver.isNotBlank()) InfoLine("PPA Control", "v" + d!!.info.ver)
         }
     }
 }

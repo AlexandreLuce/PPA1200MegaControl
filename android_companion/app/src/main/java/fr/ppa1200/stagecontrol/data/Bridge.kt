@@ -7,7 +7,7 @@ import java.util.UUID
 
 /**
  * Une passerelle Raspberry (rpi_bridge/ppa1200d.py) : adresse (IP ou nom, port facultatif)
- * et identifiants de la page Stage Control (admin / changeme par défaut).
+ * et identifiants de la page PPA Control (admin / changeme par défaut).
  */
 data class Bridge(
     val id: String = UUID.randomUUID().toString(),

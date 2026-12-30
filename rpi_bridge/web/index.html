@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#051720">
-<title>Stage Control · Amplis PPA1200</title>
+<title>PPA Control · Amplis PPA1200</title>
 <style>
 :root{
   /* Bleu Stage Accompany (face avant PPA1200) */
@@ -274,7 +274,7 @@ footer a:hover{text-decoration:underline}
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span class="logo">STAGE <b>CONTROL</b></span><span class="sub">Amplis PPA1200</span></div>
+    <div class="brand"><span class="logo">PPA <b>CONTROL</b></span><span class="sub">Amplis PPA1200</span></div>
     <div class="pills">
       <span class="pill" id="pMode">—</span>
       <span class="pill" id="pLink"><i></i>Ampli</span>
@@ -307,7 +307,7 @@ footer a:hover{text-decoration:underline}
 
   <footer id="foot">
     <span>Ampli <b id="fMega">—</b></span>
-    <span>Stage Control <b id="fEsp">—</b></span>
+    <span>PPA Control <b id="fEsp">—</b></span>
     <span>Port <b id="fPort">—</b></span>
     <span>Session <b id="fUp">—</b></span>
     <span>Sous tension <b id="fTup">—</b></span>
@@ -714,7 +714,7 @@ function render(d) {
   const known = (d.amps || []).some(a => a.known || a.present);
   D = d;
   S = d.state || {};
-  document.title = d.name + " · Stage Control";
+  document.title = d.name + " · PPA Control";
   const now = Date.now();
   // valeurs en attente : confirmées par l'état, ou abandonnées après 5 s
   for (const k in pending) if (S[k] === pending[k].v || now - pending[k].t > 5000) delete pending[k];

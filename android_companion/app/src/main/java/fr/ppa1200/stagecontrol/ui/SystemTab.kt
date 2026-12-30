@@ -119,7 +119,7 @@ fun SystemTab(vm: BridgeViewModel, confirm: Confirm) {
             Text("Réglages MQTT, identifiants de la page et mise à jour du firmware du Mega restent dans le navigateur.",
                 fontSize = 12.sp, color = Pal.mut)
             Spacer(Modifier.height(8.dp))
-            listOf("/settings" to "Réglages & MQTT", "/update" to "Mise à jour du Mega", "/" to "Stage Control").forEach { (p, l) ->
+            listOf("/settings" to "Réglages & MQTT", "/update" to "Mise à jour du Mega", "/" to "PPA Control").forEach { (p, l) ->
                 TextButton(onClick = { open(p) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.padding(end = 8.dp)); Text(l)
                 }

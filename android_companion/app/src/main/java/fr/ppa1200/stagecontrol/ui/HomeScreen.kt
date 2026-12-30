@@ -93,7 +93,7 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (Bridge) -> Unit) {
                 title = {
                     Column {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text("STAGE ", fontSize = 22.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp, color = Pal.txt)
+                            Text("PPA ", fontSize = 22.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp, color = Pal.txt)
                             Text("CONTROL", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Pal.acc)
                         }
                         Text("AMPLIS PPA1200 · ROTEL RSP-1068", style = Etch.copy(fontSize = 9.sp))
@@ -237,7 +237,7 @@ fun EditBridge(b: Bridge, isNew: Boolean = false, onDismiss: () -> Unit, onSave:
                     trailingIcon = {
                         IconButton(onClick = { show = !show }) { Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Afficher") }
                     })
-                Text("Identifiants de la page Stage Control (admin / changeme par défaut).", fontSize = 12.sp, color = Pal.faint)
+                Text("Identifiants de la page PPA Control (admin / changeme par défaut).", fontSize = 12.sp, color = Pal.faint)
             }
         },
         confirmButton = {

@@ -31,7 +31,7 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   wear-levelled EEPROM ring.
 - **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)); the
   amp works the same without it:
-  - **Stage Control** web dashboard in the Stage Accompany blue;
+  - **PPA Control** web dashboard in the Stage Accompany blue;
   - Home Assistant via MQTT auto-discovery;
   - WiFi setup page with network scan and fallback access point;
   - RGB status LED;
@@ -39,7 +39,7 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
 - **Optional Raspberry Pi bridge** ([`rpi_bridge/`](rpi_bridge/)) on the
   Mega's USB port, which can run alongside the ESP32:
   - up to 3 amps, each on its own USB port;
-  - the same **Stage Control** web dashboard, for the amps and the Rotel
+  - the same **PPA Control** web dashboard, for the amps and the Rotel
     preamp, Home Assistant via MQTT auto-discovery, Mega
     firmware update from the browser (avrdude);
   - control of a Rotel RSP-1068 preamp over RS232 (USB adapter): display,
@@ -51,17 +51,17 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   Rotel preamp with touch knobs, the phone's volume keys and quick power
   buttons. It uses the bridge's HTTP API, so nothing is installed on the Pi.
 
-### Stage Control web interface
+### PPA Control web interface
 
 The same dashboard is served by the ESP32 bridge (one amp) and by the
 Raspberry Pi bridge (up to 3 amps and the Rotel preamp). The tabs at the top
 switch between devices.
 
 <img src="Docs/Img/stage_control_amp.png"
-     alt="Stage Control amp page: one tab per device, a volume knob, power button, RMS and peak power meters, temperature, supply and limiter for each channel" />
+     alt="PPA Control amp page: one tab per device, a volume knob, power button, RMS and peak power meters, temperature, supply and limiter for each channel" />
 
 <img src="Docs/Img/stage_control_rotel.png"
-     alt="Stage Control Rotel RSP-1068 page: front panel display, volume knob, power and mute, input buttons with learned names, tone and level knobs, listening modes and zone 2" />
+     alt="PPA Control Rotel RSP-1068 page: front panel display, volume knob, power and mute, input buttons with learned names, tone and level knobs, listening modes and zone 2" />
 
 ## Safety
 
@@ -178,6 +178,9 @@ Wiring (Mega side):
 Fixes from a full code audit: Mega firmware 2.3.2, ESP32 bridge 2.3.3,
 Raspberry Pi bridge 1.0.1, Android app 1.0.1.
 
+- The interface is renamed **PPA Control** (it was Stage Control): web pages
+  of both bridges, Android app, service descriptions. The app still finds
+  bridges that announce the old name.
 - **Mega**
   - remote values outside 0..1200 are refused (`ERR`) instead of being
     truncated: `br=256` with the amp on used to bypass the "Power OFF first"

@@ -191,7 +191,7 @@ fun RotelTab(vm: BridgeViewModel, confirm: Confirm) {
         }
         Inset(Modifier.fillMaxWidth()) {
             InfoLine("Port", r.port.ifBlank { "—" })
-            if (r.info.ver.isNotBlank()) InfoLine("Stage Control", "v" + r.info.ver)
+            if (r.info.ver.isNotBlank()) InfoLine("PPA Control", "v" + r.info.ver)
         }
     }
 }

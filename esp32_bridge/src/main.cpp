@@ -1,5 +1,5 @@
 /*******************************************************
- * Stage Control : passerelle ESP32 (ampli PPA1200)
+ * PPA Control : passerelle ESP32 (ampli PPA1200)
  *
  * Arduino Mega (Serial3) <-> ESP32 (Serial1) <-> WiFi
  *   - page web : http://<HOSTNAME>.local
@@ -386,7 +386,7 @@ bool authOk()
 bool checkAuth()
 {
   if (authOk()) return true;
-  web.requestAuthentication(BASIC_AUTH, "Stage Control");
+  web.requestAuthentication(BASIC_AUTH, "PPA Control");
   return false;
 }
 
@@ -734,7 +734,7 @@ void setup()
   // attendre (100 ms par message sinon), les messages sont perdus.
   Serial.setTxTimeoutMs(0);
 #endif
-  Serial.printf("\nStage Control (passerelle ESP32) %s\n", BRIDGE_VERSION);
+  Serial.printf("\nPPA Control (passerelle ESP32) %s\n", BRIDGE_VERSION);
   mega.setRxBufferSize(1024);
   mega.begin(MEGA_BAUD, SERIAL_8N1, MEGA_RX_PIN, MEGA_TX_PIN);
 

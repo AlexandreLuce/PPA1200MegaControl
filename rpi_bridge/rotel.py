@@ -1,4 +1,4 @@
-"""Préampli Rotel RSP-1068 (RS232, 19200 bauds) pour Stage Control (passerelle Raspberry).
+"""Préampli Rotel RSP-1068 (RS232, 19200 bauds) pour PPA Control (passerelle Raspberry).
 
 Reprise de rotel_serial_mqtt.py V4 intégrée au service ppa1200 :
 mêmes sujets MQTT (rotel/preamp/...) et mêmes unique_id Home Assistant

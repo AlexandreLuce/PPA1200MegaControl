@@ -19,8 +19,8 @@ data class Found(val host: String, val hostname: String?, val amps: Int, val rot
 
 /**
  * Recherche des passerelles sur le sous-réseau du téléphone (/24, port 80) : chaque adresse est
- * interrogée sur /api/config (lecture seule). La page Stage Control répond 401 avec le domaine
- * « Stage Control » ; on réessaie alors avec les identifiants par défaut (admin / changeme).
+ * interrogée sur /api/config (lecture seule). La page PPA Control répond 401 avec le domaine
+ * « PPA Control » ; on réessaie alors avec les identifiants par défaut (admin / changeme).
  */
 object Discovery {
     private val probe = BridgeApi.http.newBuilder()
@@ -62,7 +62,7 @@ object Discovery {
     private fun probeHost(ip: String): Found? = runCatching {
         call(ip, false).use { r ->
             when {
-                r.code == 401 && r.header("WWW-Authenticate").orEmpty().contains("Stage Control") ->
+                r.code == 401 && r.header("WWW-Authenticate").orEmpty().let { it.contains("PPA Control") || it.contains("Stage Control") } ->
                     runCatching {
                         call(ip, true).use { r2 -> if (r2.isSuccessful) parse(ip, r2.body!!.string()) else null }
                     }.getOrNull() ?: Found(ip, null, 0, false, locked = true)
