@@ -173,10 +173,16 @@ Wiring (Mega side):
 
 ## Changelog
 
-### v2.4.1
+### v2.5.0
 
-Fixes from a full code audit: Mega firmware 2.3.2, ESP32 bridge 2.3.3,
-Raspberry Pi bridge 1.0.1, Android app 1.0.1.
+Fixes from a full code audit, a new name and a new power readout: Mega
+firmware 2.4.0, ESP32 bridge 2.4.0, Raspberry Pi bridge 1.1.0, Android app
+1.0.1.
+
+- **Max RMS power over the last 60 s**, per channel (total power in bridge
+  mode): new `Max 60 s` readout on the web page of both bridges and new
+  `rm1` / `rm2` status keys and Home Assistant sensors. The Mega measures it
+  every 30 ms; the readout shows `—` with an older Mega firmware.
 
 - The interface is renamed **PPA Control** (it was Stage Control): web pages
   of both bridges, Android app, service descriptions. The app still finds

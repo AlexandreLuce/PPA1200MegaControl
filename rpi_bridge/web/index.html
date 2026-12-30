@@ -186,7 +186,7 @@ button{font:inherit;color:inherit}
 .scale div{position:relative;height:12px;font:500 9px/12px var(--mono);color:#557a8c}
 .scale span{position:absolute;transform:translateX(-50%)}
 
-.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .ro{padding:9px 12px;border-radius:9px}
 .ro small{display:block;margin-bottom:7px;font:700 9px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-mut)}
 .ro b{font:500 18px/1 var(--mono);color:var(--acc);text-shadow:0 0 8px rgba(92,202,246,.4);white-space:nowrap}
@@ -264,6 +264,7 @@ footer a:hover{text-decoration:underline}
   .knob{width:150px;height:150px}
   .cap{inset:26px}
   .pointer{transform-origin:50% 44px;height:16px}
+  .readouts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ro{padding:8px}
   .ro b{font-size:15px}
   .alert{flex-wrap:wrap}
@@ -436,6 +437,7 @@ function moduleHTML(m) {
   <div class="readouts">
     <div class="ro inset t"><small>Temp.</small><b>—</b></div>
     <div class="ro inset sp"><small>Alim.</small><b>—</b></div>
+    <div class="ro inset rm" title="Puissance RMS maximale des 60 dernières secondes"><small>Max 60 s</small><b>—</b></div>
     <div class="ro inset pl"><small>Limiteur</small><b>—</b></div>
   </div>
 </section>`;
@@ -541,6 +543,11 @@ function updModule(m) {
   const lim = pll ? (m.bridge ? pl * 2 : pl) : 0;
   setMeter($(".rms", el), sum("rw"), m.wmax, lim);
   setMeter($(".peak", el), sum("pw"), m.wmax * 1.5, lim ? lim * 1.5 : 0);
+  // puissance RMS max des 60 dernières secondes (Mega >= 2.4.0 ; en pont, rm1 = puissance totale)
+  const rm = S["rm" + (m.bridge ? 1 : c)], rmEl = $(".ro.rm", el);
+  rmEl.querySelector("b").innerHTML = typeof rm === "number" ? rm + "<em>W</em>" : "—";
+  rmEl.classList.toggle("off", typeof rm !== "number");
+  rmEl.classList.toggle("hot", !!lim && rm > lim);
 
   const ft = num(S.ft, 99), t1 = S["t" + (m.bridge ? 1 : c)], t2 = m.bridge ? S.t2 : undefined;
   const t = $(".ro.t", el), tv = [t1, t2].filter(x => typeof x === "number");

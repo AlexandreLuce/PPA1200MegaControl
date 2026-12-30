@@ -38,6 +38,7 @@ struct Entity {
   {SENSOR, "t" #n,   n, "Température",         TEMP_OPTS},                                \
   {SENSOR, "rw" #n,  n, "Puissance RMS",       WATT_OPTS},                                \
   {SENSOR, "pw" #n,  n, "Puissance crête",     WATT_OPTS},                                \
+  {SENSOR, "rm" #n,  n, "Puissance RMS max 60 s", WATT_OPTS},                             \
   {SENSOR, "sp" #n,  n, "Alimentation",        VOLT_OPTS},                                \
   {BINARY, "sg" #n,  n, "Signal",              "{\"icon\":\"mdi:sine-wave\"}"},           \
   {BINARY, "cl" #n,  n, "Écrêtage",            "{\"icon\":\"mdi:alert-octagon\"}"},       \

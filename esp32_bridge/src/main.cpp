@@ -33,7 +33,7 @@
 #include "../include/config.example.h"
 #endif
 
-#define BRIDGE_VERSION "2.3.3"
+#define BRIDGE_VERSION "2.4.0"
 
 // Broches par défaut si platformio.ini ne les fixe pas
 #ifndef MEGA_RX_PIN
@@ -205,7 +205,7 @@ void handleMegaLine(char *line, size_t len)
 
 void readMega()
 {
-  static char buf[512];
+  static char buf[640];   // ligne d'état du Mega : 494 octets au pire
   static size_t len = 0;
   static bool overflow = false;
   while (mega.available()) {

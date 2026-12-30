@@ -35,7 +35,8 @@
  *                  (surchauffe : signal ou alim coupé), out1/2
  *                  (enceintes connectées ; p1/2 = 1 dès le début de
  *                  l'allumage, out1/2 = 1 cinq secondes plus tard),
- *                  rw1/2, pw1/2 (W), fan, ok (1 = initialisation
+ *                  rw1/2, pw1/2 (W), rm1/2 (W, puissance RMS maximale
+ *                  des 60 dernières secondes ; totale en pont), fan, ok (1 = initialisation
  *                  terminée), wd (1 = redémarré par le chien de
  *                  garde, effacé au premier allumage), tup / ton (min) :
  *                  temps cumulé sous tension / ampli allumé,
@@ -78,7 +79,7 @@ const unsigned long REMOTE_BAUD      = 115200;
 const uint16_t      REMOTE_STATUS_MS = 1000;
 const uint8_t       REMOTE_RX3_PIN   = 15;   // RX3
 const long          REMOTE_VALUE_MAX = PWR_LIMIT_MAX;   // plus grande valeur de commande (pl1/2)
-const uint16_t      TX_STATUS_MAX    = 488;  // ligne S: complète (476 octets au pire ; < 512, tampon des passerelles)
+const uint16_t      TX_STATUS_MAX    = 506;  // ligne S: complète (494 octets au pire ; < 512, tampon des passerelles)
 
 bool remoteReady = false;              // vrai après le setup (AutoStart terminé)
 
@@ -231,6 +232,7 @@ bool RemoteLink::sendStatus()
   kv2(PSTR("oh"), ((heatMute | heatCut) & 1) != 0, ((heatMute | heatCut) & 2) != 0);
   kv2(PSTR("rw"), rmsW[0], rmsW[1]);
   kv2(PSTR("pw"), peakW[0], peakW[1]);
+  kv2(PSTR("rm"), rmsMax60(0), rmsMax60(1));
   kv(PSTR("fan"), FanState);
   kv(PSTR("vs"), VolSyncState);
   kv(PSTR("cf"), CliftState);

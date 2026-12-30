@@ -226,6 +226,46 @@ bool roomToRise(uint8_t ch, int16_t v)
   return limRmsW(ch) * g <= lim && limPeakW(ch) * g <= lim * 1.5;
 }
 
+/**************************************
+ * Puissance RMS maximale des 60 dernières secondes (clés rm1 / rm2)
+ * Mesurée ici à chaque passage (30 ms), pas par les passerelles qui ne
+ * voient qu'un état par seconde. Fenêtre glissante par tranches de 5 s :
+ * 12 maxima par canal, le plus ancien est oublié toutes les 5 s (la
+ * fenêtre couvre donc 55 à 60 s). En pont : puissance totale, sur les
+ * deux canaux.
+ **************************************/
+const uint8_t  RMS_MAX_SLOTS   = 12;
+const uint16_t RMS_MAX_SLOT_MS = 5000;
+uint16_t rmsMaxSlot[2][RMS_MAX_SLOTS];
+uint8_t  rmsMaxIdx = 0;
+unsigned long rmsMaxMillis = 0;
+
+void resetRmsMax()
+{
+  memset(rmsMaxSlot, 0, sizeof(rmsMaxSlot));
+  rmsMaxMillis = millis();
+}
+
+void trackRmsMax()
+{
+  if (millis() - rmsMaxMillis >= RMS_MAX_SLOT_MS) {
+    rmsMaxMillis = millis();
+    rmsMaxIdx = (rmsMaxIdx + 1) % RMS_MAX_SLOTS;
+    rmsMaxSlot[0][rmsMaxIdx] = rmsMaxSlot[1][rmsMaxIdx] = 0;
+  }
+  for (uint8_t ch = 0; ch < 2; ch++) {
+    uint16_t w = bridgeState ? rmsW[0] + rmsW[1] : rmsW[ch];   // 2 x 2500 W au plus
+    if (w > rmsMaxSlot[ch][rmsMaxIdx]) rmsMaxSlot[ch][rmsMaxIdx] = w;
+  }
+}
+
+uint16_t rmsMax60(uint8_t ch)
+{
+  uint16_t m = 0;
+  for (uint8_t i = 0; i < RMS_MAX_SLOTS; i++) m = max(m, rmsMaxSlot[ch][i]);
+  return m;
+}
+
 void ProcessPwr()
 {
   for (uint8_t ch = 0; ch < 2; ch++) {
@@ -237,6 +277,7 @@ void ProcessPwr()
     peakI[ch] = map(readInput(ch, IN_PEAK_I), 0, 1023, 0, 250);
     peakW[ch] = (uint32_t)peakI[ch] * peakV[ch] / 100;
   }
+  trackRmsMax();
 
   // Limiteur de puissance. En mode pont, un seul limiteur (réglages
   // du canal 1) surveille la puissance totale et agit sur les deux canaux.

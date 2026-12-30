@@ -89,6 +89,7 @@ void setBridge(uint8_t s)
   // (manuel SA §4.10 : le câblage des enceintes doit peut-être changer)
   powerOffAll();
   heatMute = 0;
+  resetRmsMax();   // stéréo : par canal, pont : puissance totale
 
   if (s) VolSyncStereo = VolSyncState;   // retrouvé au retour en stéréo
   bridgeState = s;
