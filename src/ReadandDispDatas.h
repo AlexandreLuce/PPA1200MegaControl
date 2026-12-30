@@ -227,15 +227,15 @@ bool roomToRise(uint8_t ch, int16_t v)
 }
 
 /**************************************
- * Puissance RMS maximale des 60 dernières secondes (clés rm1 / rm2)
+ * Puissance RMS maximale des 30 dernières secondes (clés rm1 / rm2)
  * Mesurée ici à chaque passage (30 ms), pas par les passerelles qui ne
- * voient qu'un état par seconde. Fenêtre glissante par tranches de 5 s :
- * 12 maxima par canal, le plus ancien est oublié toutes les 5 s (la
- * fenêtre couvre donc 55 à 60 s). En pont : puissance totale, sur les
+ * voient qu'un état par seconde. Fenêtre glissante par tranches de 3 s :
+ * 10 maxima par canal, le plus ancien est oublié toutes les 3 s (la
+ * fenêtre couvre donc 27 à 30 s). En pont : puissance totale, sur les
  * deux canaux.
  **************************************/
-const uint8_t  RMS_MAX_SLOTS   = 12;
-const uint16_t RMS_MAX_SLOT_MS = 5000;
+const uint8_t  RMS_MAX_SLOTS   = 10;
+const uint16_t RMS_MAX_SLOT_MS = 3000;
 uint16_t rmsMaxSlot[2][RMS_MAX_SLOTS];
 uint8_t  rmsMaxIdx = 0;
 unsigned long rmsMaxMillis = 0;
@@ -259,7 +259,7 @@ void trackRmsMax()
   }
 }
 
-uint16_t rmsMax60(uint8_t ch)
+uint16_t rmsMaxWin(uint8_t ch)
 {
   uint16_t m = 0;
   for (uint8_t i = 0; i < RMS_MAX_SLOTS; i++) m = max(m, rmsMaxSlot[ch][i]);

@@ -173,6 +173,14 @@ Wiring (Mega side):
 
 ## Changelog
 
+### v2.5.2
+
+Mega firmware 2.4.1, ESP32 bridge 2.4.2, Raspberry Pi bridge 1.1.2.
+
+- The max RMS power readout now covers the **last 30 s** (it was 60 s) and
+  shows its unit as `W rms`: `Max 30 s` on the web page of both bridges,
+  Home Assistant sensors renamed. The Mega keeps 10 maxima of 3 s each.
+
 ### v2.5.1
 
 Remaining minor findings of the code audit: ESP32 bridge 2.4.1, Raspberry Pi
