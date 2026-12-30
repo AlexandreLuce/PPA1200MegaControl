@@ -89,9 +89,11 @@ void setBridge(uint8_t s)
   // (manuel SA §4.10 : le câblage des enceintes doit peut-être changer)
   powerOffAll();
   heatMute = 0;
+  resetRmsMax();   // stéréo : par canal, pont : puissance totale
 
+  if (s) VolSyncStereo = VolSyncState;   // retrouvé au retour en stéréo
   bridgeState = s;
-  VolSyncState = bridgeState;
+  VolSyncState = bridgeState ? 1 : VolSyncStereo;
   updateToggle(bridge, bridgeState, PSTR("Bridge Active"), PSTR("Bridge Inactive"));
   showVolSync();
 
@@ -113,7 +115,7 @@ void setBridge(uint8_t s)
 bool setVolSync(uint8_t s)
 {
   if (bridgeState) return false;   // forcée en mode pont
-  VolSyncState = s ? 1 : 0;
+  VolSyncState = VolSyncStereo = s ? 1 : 0;
   showVolSync();
   return true;
 }
@@ -139,14 +141,22 @@ void SAutostart2PopCallback(void *)   { setAutoStart(1, !AutoStartState[1]); }
 void FTplusPopCallback(void *)        { setFanTemp(FanTemp + 1); }
 void FTminPopCallback(void *)         { setFanTemp(FanTemp - 1); }
 
+// Ecriture d'un octet (3,3 ms si la valeur change) : la protection DC
+// est relue après chaque octet au lieu d'attendre la fin de la sauvegarde
+void eeSave(int addr, uint8_t v)
+{
+  EEPROM.update(addr, v);
+  safetyTick();
+}
+
 void saveCommon()
 {
-  EEPROM.update(EE_CLIFT, CliftState);
-  EEPROM.update(EE_VOLSYNC, VolSyncState);
-  EEPROM.update(EE_BRIDGE, bridgeState);
-  EEPROM.update(EE_FANTEMP, FanTemp);
-  EEPROM.update(EE_AUTOSTART1, AutoStartState[0]);
-  EEPROM.update(EE_AUTOSTART2, AutoStartState[1]);
+  eeSave(EE_CLIFT, CliftState);
+  eeSave(EE_VOLSYNC, bridgeState ? VolSyncStereo : VolSyncState);   // en pont : le réglage stéréo
+  eeSave(EE_BRIDGE, bridgeState);
+  eeSave(EE_FANTEMP, FanTemp);
+  eeSave(EE_AUTOSTART1, AutoStartState[0]);
+  eeSave(EE_AUTOSTART2, AutoStartState[1]);
 }
 
 void savesetPopCallback(void *) { saveCommon(); }
@@ -250,14 +260,15 @@ void changePwLimit(uint8_t ch, bool up)
 
 void saveChannel(uint8_t ch)
 {
-  EEPROM.update(EE_FILTER[ch], FilterState[ch]);
-  EEPROM.update(EE_LIFT[ch], LiftState[ch]);
-  EEPROM.update(EE_MAXVOL[ch], MaxVol[ch]);
-  EEPROM.update(EE_STARTVOL[ch], StartVol[ch]);
-  EEPROM.update(EE_VOLSTEP[ch], VolumeStep[ch]);
-  EEPROM.update(EE_CLIPL[ch], ClipLState[ch]);
-  EEPROM.put(EE_PWLIMIT[ch], PwLimit[ch]);   // 16 bits (2 octets)
-  EEPROM.update(EE_PWLSTATE[ch], PwLimitState[ch]);
+  eeSave(EE_FILTER[ch], FilterState[ch]);
+  eeSave(EE_LIFT[ch], LiftState[ch]);
+  eeSave(EE_MAXVOL[ch], MaxVol[ch]);
+  eeSave(EE_STARTVOL[ch], StartVol[ch]);
+  eeSave(EE_VOLSTEP[ch], VolumeStep[ch]);
+  eeSave(EE_CLIPL[ch], ClipLState[ch]);
+  eeSave(EE_PWLIMIT[ch], PwLimit[ch] & 0xFF);       // 16 bits, octet faible en premier
+  eeSave(EE_PWLIMIT[ch] + 1, PwLimit[ch] >> 8);     // (comme EEPROM.get dans initEEprom)
+  eeSave(EE_PWLSTATE[ch], PwLimitState[ch]);
 }
 
 void saveAll()

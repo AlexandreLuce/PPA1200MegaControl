@@ -1,7 +1,7 @@
-# Stage Control — appli Android
+# PPA Control — appli Android
 
 Appli Android de pilotage des passerelles Raspberry ([`rpi_bridge/`](../rpi_bridge/)) : amplis PPA1200 et
-préampli Rotel RSP-1068. Elle utilise l'API HTTP de la page Stage Control (mêmes routes que les pages
+préampli Rotel RSP-1068. Elle utilise l'API HTTP de la page PPA Control (mêmes routes que les pages
 web) : rien à installer sur le Raspberry.
 
 - **Accueil** : toutes les passerelles et leurs appareils en direct (température, volume, canaux, entrée
@@ -32,7 +32,7 @@ Android 8.0 ou plus récent. APK : `gradlew assembleRelease`, puis
 `app/build/outputs/apk/release/app-release.apk` (signé avec la clé de débogage locale, pour une
 installation directe hors Play Store).
 
-Identifiants : ceux de la page Stage Control (**admin / changeme** par défaut), à saisir dans la fiche de
+Identifiants : ceux de la page PPA Control (**admin / changeme** par défaut), à saisir dans la fiche de
 la passerelle s'ils ont été changés. Le nom `<nom>.local` n'est pas résolu par toutes les versions
 d'Android : préférer l'adresse IP.
 

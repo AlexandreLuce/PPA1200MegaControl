@@ -31,7 +31,7 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   wear-levelled EEPROM ring.
 - **Optional ESP32 WiFi bridge** ([`esp32_bridge/`](esp32_bridge/)); the
   amp works the same without it:
-  - **Stage Control** web dashboard in the Stage Accompany blue;
+  - **PPA Control** web dashboard in the Stage Accompany blue;
   - Home Assistant via MQTT auto-discovery;
   - WiFi setup page with network scan and fallback access point;
   - RGB status LED;
@@ -39,7 +39,7 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
 - **Optional Raspberry Pi bridge** ([`rpi_bridge/`](rpi_bridge/)) on the
   Mega's USB port, which can run alongside the ESP32:
   - up to 3 amps, each on its own USB port;
-  - the same **Stage Control** web dashboard, for the amps and the Rotel
+  - the same **PPA Control** web dashboard, for the amps and the Rotel
     preamp, Home Assistant via MQTT auto-discovery, Mega
     firmware update from the browser (avrdude);
   - control of a Rotel RSP-1068 preamp over RS232 (USB adapter): display,
@@ -51,17 +51,17 @@ Hardware and software based on an Arduino Mega and a Nextion LCD touchscreen, de
   Rotel preamp with touch knobs, the phone's volume keys and quick power
   buttons. It uses the bridge's HTTP API, so nothing is installed on the Pi.
 
-### Stage Control web interface
+### PPA Control web interface
 
 The same dashboard is served by the ESP32 bridge (one amp) and by the
 Raspberry Pi bridge (up to 3 amps and the Rotel preamp). The tabs at the top
 switch between devices.
 
 <img src="Docs/Img/stage_control_amp.png"
-     alt="Stage Control amp page: one tab per device, a volume knob, power button, RMS and peak power meters, temperature, supply and limiter for each channel" />
+     alt="PPA Control amp page: one tab per device, a volume knob, power button, RMS and peak power meters, temperature, supply and limiter for each channel" />
 
 <img src="Docs/Img/stage_control_rotel.png"
-     alt="Stage Control Rotel RSP-1068 page: front panel display, volume knob, power and mute, input buttons with learned names, tone and level knobs, listening modes and zone 2" />
+     alt="PPA Control Rotel RSP-1068 page: front panel display, volume knob, power and mute, input buttons with learned names, tone and level knobs, listening modes and zone 2" />
 
 ## Safety
 
@@ -172,6 +172,45 @@ Wiring (Mega side):
   - [X] Web interface and Home Assistant integration (ESP32 WiFi bridge)
 
 ## Changelog
+
+### v2.5.0
+
+Fixes from a full code audit, a new name and a new power readout: Mega
+firmware 2.4.0, ESP32 bridge 2.4.0, Raspberry Pi bridge 1.1.0, Android app
+1.0.1.
+
+- **Max RMS power over the last 60 s**, per channel (total power in bridge
+  mode): new `Max 60 s` readout on the web page of both bridges and new
+  `rm1` / `rm2` status keys and Home Assistant sensors. The Mega measures it
+  every 30 ms; the readout shows `—` with an older Mega firmware.
+
+- The interface is renamed **PPA Control** (it was Stage Control): web pages
+  of both bridges, Android app, service descriptions. The app still finds
+  bridges that announce the old name.
+- **Mega**
+  - remote values outside 0..1200 are refused (`ERR`) instead of being
+    truncated: `br=256` with the amp on used to bypass the "Power OFF first"
+    rule, cut both channels and leave bridge mode;
+  - a channel whose temperature sensor reads as unplugged is now protected by
+    the other channel's sensor (it had no thermal protection, only the fan);
+  - bridge mode: the Clip LED uses the same per-channel thresholds as the clip
+    limiter (it needed both halves above 600 and almost never lit);
+  - the stereo volume-sync setting is restored when leaving bridge mode and is
+    no longer overwritten by a save made in bridge mode;
+  - the DC protection is read between two EEPROM bytes during a save.
+- **Web pages (ESP32 and Raspberry Pi), Android app**: a volume equal to the
+  last value sent is sent again (it was dropped when the volume had been
+  changed elsewhere in between, or after a failed request).
+- **MQTT (ESP32 and Raspberry Pi)**: retained command messages are ignored, so
+  an old command is no longer replayed at every reconnection.
+- **ESP32**: `/update` requires the `X-PPA` header like the other POST
+  routes; the status LED no longer stays red after 24.9 days without a clip.
+- **Raspberry Pi**: a non-finite value (`inf`) on a Rotel setting no longer
+  stops the MQTT thread; an old `python3-paho-mqtt` (1.x) gives an error
+  message instead of a service that no longer starts.
+- **Android app**: volume commands are sent one at a time, in order; a held
+  volume key moves one step every 250 ms at most; a Rotel tone or level knob
+  dragged back to its initial value is sent; `gradlew` is executable.
 
 ### v2.4.0
 

@@ -9,7 +9,8 @@
  *    seul sous TEMP_RESUME, sauf si l'utilisateur l'a touché entre-temps ;
  *  - allumage refusé tant que la température est >= TEMP_RESUME ;
  *  - ventilateur forcé en grande vitesse en surchauffe ou si le
- *    capteur semble débranché (mesure < 1 °C).
+ *    capteur semble débranché (mesure < 1 °C) ; la protection de ce
+ *    canal suit alors le capteur de l'autre canal (protTemp()).
  * En mode pont, la moitié la plus chaude commande les deux.
  **************************************/
 
@@ -58,8 +59,8 @@ void toggleBridgePower(uint8_t src);
 void thermalProtect(uint8_t g)
 {
   uint8_t m = bridgeState ? 3 : (1 << g);
-  uint8_t hotCh = (bridgeState && Temp[1] > Temp[0]) ? 1 : g;
-  uint8_t t = Temp[hotCh];
+  uint8_t hotCh = (bridgeState && protTemp(1) > protTemp(0)) ? 1 : g;
+  uint8_t t = protTemp(hotCh);
 
   if (PowerState[g] && t >= TEMP_CUT) {
     powerOffMask(m & poweredMask(), 100, true);

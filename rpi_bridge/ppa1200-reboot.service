@@ -1,5 +1,5 @@
 [Unit]
-Description=Redémarrage du Raspberry demandé depuis la page Stage Control
+Description=Redémarrage du Raspberry demandé depuis la page PPA Control
 
 [Service]
 Type=oneshot

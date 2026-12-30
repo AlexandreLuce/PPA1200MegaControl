@@ -79,6 +79,7 @@ public:
       lastUp = now;
       everUp = true;
       if (ap && !upSince) upSince = now;
+      if ((long)(now - apHoldUntil) > 0) apHoldUntil = now;   // pas de dérive au-delà de 24,9 jours
       if (ap && now - upSince > AP_STOP_DELAY_MS && (long)(now - apHoldUntil) >= 0 &&
           WiFi.softAPgetStationNum() == 0) stopAp();
     }

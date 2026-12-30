@@ -21,7 +21,7 @@ fun Throwable.readable(): String = when (this) {
     is java.net.ConnectException -> "Connexion impossible : Raspberry éteint ou hors du réseau ?"
     is java.net.NoRouteToHostException -> "Adresse inaccessible depuis ce réseau"
     is java.net.UnknownHostException -> "Nom inconnu sur ce réseau (essayez l'adresse IP)"
-    is org.json.JSONException -> "Réponse inattendue : est-ce bien une passerelle Stage Control ?"
+    is org.json.JSONException -> "Réponse inattendue : est-ce bien une passerelle PPA Control ?"
     is IOException -> if (message?.contains("Canceled", true) == true) "Annulé" else "Connexion interrompue"
     else -> message ?: toString()
 }

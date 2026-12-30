@@ -110,7 +110,7 @@ fun BridgeScreen(vm: BridgeViewModel, store: BridgeStore, onBack: () -> Unit, on
                 title = {
                     Column {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text("STAGE ", fontSize = 18.sp, fontWeight = FontWeight.Light, letterSpacing = 3.sp, color = Pal.txt)
+                            Text("PPA ", fontSize = 18.sp, fontWeight = FontWeight.Light, letterSpacing = 3.sp, color = Pal.txt)
                             Text("CONTROL", fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = Pal.acc)
                         }
                         Text(vm.bridge.label(info?.host) + (info?.ip?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),

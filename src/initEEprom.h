@@ -61,6 +61,7 @@ void initEEprom()
   }
 
   // En mode pont la synchro du volume est forcée
+  VolSyncStereo = VolSyncState;
   if (bridgeState) VolSyncState = 1;
 
   // Verrouillage après défaut DC (0xFF = EEPROM vierge : aucun)

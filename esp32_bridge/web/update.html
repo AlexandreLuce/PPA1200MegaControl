@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#051720">
-<title>Stage Control · Mise à jour</title>
+<title>PPA Control · Mise à jour</title>
 <style>
 :root{--bg:#051720;--txt:#e6f1f6;--mut:#b3cfdc;--faint:#86aec1;--ink:#03111a;--ink-mut:#86a8b8;--acc:#5ccaf6;--acc-dim:#3a85a8;--lnk:#cdeffd;--face:linear-gradient(180deg,#23739b 0%,#1c6185 52%,#16506d 100%);--face-edge:#0a3044;--green:#36f58a;--red:#ff4545;--yellow:#ffd23f;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
@@ -39,7 +39,7 @@ input[type=file]{display:none}
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a class="logo" href="/">STAGE <b>CONTROL</b></a><span class="sub">Mise à jour</span></header>
+  <header class="top"><a class="logo" href="/">PPA <b>CONTROL</b></a><span class="sub">Mise à jour</span></header>
   <section class="panel">
     <h2>Firmware de la passerelle ESP32</h2>
     <p>Fichier <code>firmware.bin</code> de l'environnement de votre carte (<code>.pio/build/esp32-s3/</code> ou fichier joint à une release GitHub). L'Arduino Mega se programme toujours par son port USB.</p>
@@ -79,6 +79,7 @@ $("#go").onclick = () => {
   };
   x.onerror = () => { st("Connexion interrompue", "err"); $("#go").disabled = false; };
   x.open("POST", "/update");
+  x.setRequestHeader("X-PPA", "1");
   x.send(fd);
 };
 </script>

@@ -1,6 +1,6 @@
-# Stage Control — passerelle Raspberry Pi (amplis PPA1200 et préampli Rotel RSP-1068)
+# PPA Control — passerelle Raspberry Pi (amplis PPA1200 et préampli Rotel RSP-1068)
 
-**Stage Control** est l'interface web du Raspberry. Elle pilote jusqu'à **3 amplis PPA1200** reliés
+**PPA Control** est l'interface web du Raspberry. Elle pilote jusqu'à **3 amplis PPA1200** reliés
 en USB à leur Arduino Mega 2560, ainsi qu'un **préampli Rotel RSP-1068** relié par un adaptateur
 USB-RS232, et assure la communication MQTT avec Home Assistant. Le Raspberry fonctionne **en parallèle
 de la passerelle ESP32** : le Mega sert les deux liaisons (Serial3 pour l'ESP32, port USB pour le Raspberry).
@@ -28,7 +28,7 @@ démarrage, donc une demande restée en attente ne peut pas éteindre le Raspber
 
 Journal : `journalctl -u ppa1200 -f`
 
-## Page web (Stage Control)
+## Page web (PPA Control)
 
 `http://<nom>.local/` ou `http://<ip>/`, identifiants par défaut **admin / changeme**. Changez-les
 dans *Réglages & MQTT → Accès à la page*.

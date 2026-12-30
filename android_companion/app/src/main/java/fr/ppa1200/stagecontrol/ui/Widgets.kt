@@ -333,6 +333,7 @@ fun BipolarKnob(label: String, value: Int?, range: IntRange, busy: Boolean, enab
     val shown = drag ?: value
     val cur by rememberUpdatedState(shown)
     val commit by rememberUpdatedState(onCommit)
+    val known by rememberUpdatedState(value)   // lu par flush() depuis un pointerInput qui n'est pas recréé
     val hi = range.last.toFloat()
     val ang = { v: Int -> v / hi * 135f }
     fun set(v: Int, delayed: Boolean) {
@@ -342,7 +343,7 @@ fun BipolarKnob(label: String, value: Int?, range: IntRange, busy: Boolean, enab
         commitAt = if (delayed) System.currentTimeMillis() else 0L
     }
     fun flush() {
-        drag?.let { d -> if (d != value) commit(d) }
+        drag?.let { d -> if (d != known) commit(d) }
         drag = null
         commitAt = 0L
     }

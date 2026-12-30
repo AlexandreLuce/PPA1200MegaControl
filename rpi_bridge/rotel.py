@@ -1,4 +1,4 @@
-"""Préampli Rotel RSP-1068 (RS232, 19200 bauds) pour Stage Control (passerelle Raspberry).
+"""Préampli Rotel RSP-1068 (RS232, 19200 bauds) pour PPA Control (passerelle Raspberry).
 
 Reprise de rotel_serial_mqtt.py V4 intégrée au service ppa1200 :
 mêmes sujets MQTT (rotel/preamp/...) et mêmes unique_id Home Assistant
@@ -573,7 +573,7 @@ class Rotel:
             return f"commande inconnue : {name}"
         except OSError as e:
             return str(e)
-        except ValueError:
+        except (ValueError, OverflowError):      # "inf" : OverflowError
             return "valeur invalide"
 
     def handle_set(self, suffix, text):
@@ -787,7 +787,7 @@ class Rotel:
                 err = self.handle_set(topic[len(TOPIC_SET) + 1:], text)
             else:
                 return False
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, OverflowError) as e:
             err = str(e)
         if err:
             log(f"commande MQTT refusée : {err}")

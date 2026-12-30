@@ -45,12 +45,22 @@ bool powerDelayElapsed(uint8_t ch)
   return millis() - lastSupplyOnMillis[ch] > timer8_ChPwr;
 }
 
+// Température utilisée par la protection thermique. Capteur du canal
+// en défaut (débranché) et l'autre valide : les deux dissipateurs sont
+// dans le même châssis, la mesure de l'autre canal sert de repli.
+// Les deux en défaut : aucune mesure, seul le ventilateur est forcé.
+uint8_t protTemp(uint8_t ch)
+{
+  uint8_t o = ch ? 0 : 1;
+  return (tempSensorFault[ch] && !tempSensorFault[o]) ? Temp[o] : Temp[ch];
+}
+
 // Un canal éteint peut-il être allumé ?
 uint8_t powerBlock(uint8_t ch)
 {
   if (dc[ch] == 0) return PB_DC;                       // protection DC en défaut
   if (dcLock & (1 << ch)) return PB_LOCK;              // verrouillé après un défaut DC
-  if (Temp[ch] >= TEMP_RESUME) return PB_HOT;          // dissipateur trop chaud
+  if (protTemp(ch) >= TEMP_RESUME) return PB_HOT;          // dissipateur trop chaud
   if (supply[ch] >= SUPPLY_ON_THRESHOLD || !powerDelayElapsed(ch) ||
       (tripPending & (1 << ch))) return PB_WAIT;       // alim pas encore déchargée
   return PB_OK;
