@@ -36,7 +36,7 @@
  *                  (enceintes connectées ; p1/2 = 1 dès le début de
  *                  l'allumage, out1/2 = 1 cinq secondes plus tard),
  *                  rw1/2, pw1/2 (W), rm1/2 (W, puissance RMS maximale
- *                  des 60 dernières secondes ; totale en pont), fan, ok (1 = initialisation
+ *                  des 30 dernières secondes ; totale en pont), fan, ok (1 = initialisation
  *                  terminée), wd (1 = redémarré par le chien de
  *                  garde, effacé au premier allumage), tup / ton (min) :
  *                  temps cumulé sous tension / ampli allumé,
@@ -232,7 +232,7 @@ bool RemoteLink::sendStatus()
   kv2(PSTR("oh"), ((heatMute | heatCut) & 1) != 0, ((heatMute | heatCut) & 2) != 0);
   kv2(PSTR("rw"), rmsW[0], rmsW[1]);
   kv2(PSTR("pw"), peakW[0], peakW[1]);
-  kv2(PSTR("rm"), rmsMax60(0), rmsMax60(1));
+  kv2(PSTR("rm"), rmsMaxWin(0), rmsMaxWin(1));
   kv(PSTR("fan"), FanState);
   kv(PSTR("vs"), VolSyncState);
   kv(PSTR("cf"), CliftState);

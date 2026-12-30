@@ -42,7 +42,7 @@ try:
 except ImportError:  # MQTT indisponible : page web seule
     paho = None
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 MAX_AMPS = 3
 BY_PATH = "/dev/serial/by-path"
@@ -97,7 +97,7 @@ def channel_entities(n):
         ("sensor", f"t{n}", n, "Température", TEMP_OPTS),
         ("sensor", f"rw{n}", n, "Puissance RMS", WATT_OPTS),
         ("sensor", f"pw{n}", n, "Puissance crête", WATT_OPTS),
-        ("sensor", f"rm{n}", n, "Puissance RMS max 60 s", WATT_OPTS),
+        ("sensor", f"rm{n}", n, "Puissance RMS max 30 s", WATT_OPTS),
         ("sensor", f"sp{n}", n, "Alimentation", VOLT_OPTS),
         ("binary", f"sg{n}", n, "Signal", {"icon": "mdi:sine-wave"}),
         ("binary", f"cl{n}", n, "Écrêtage", {"icon": "mdi:alert-octagon"}),
